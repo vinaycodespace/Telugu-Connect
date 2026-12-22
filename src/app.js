@@ -399,6 +399,28 @@ class TeluguConnectApp {
     }
 
     const emailLoginBtn = document.getElementById('auth-email-login-btn');
+    const authPasswordInput = document.getElementById('auth-password');
+    const togglePasswordBtn = document.getElementById('auth-toggle-password');
+
+    if (togglePasswordBtn && authPasswordInput) {
+      togglePasswordBtn.onclick = () => {
+        const isHidden = authPasswordInput.type === 'password';
+        authPasswordInput.type = isHidden ? 'text' : 'password';
+        togglePasswordBtn.innerHTML = isHidden
+          ? '<i class="fa-solid fa-eye-slash"></i>'
+          : '<i class="fa-solid fa-eye"></i>';
+      };
+    }
+
+    if (authPasswordInput && emailLoginBtn) {
+      authPasswordInput.onkeydown = (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          emailLoginBtn.click();
+        }
+      };
+    }
+
     if (emailLoginBtn) {
       emailLoginBtn.onclick = async () => {
         const email = document.getElementById('auth-email').value.trim();
@@ -595,7 +617,15 @@ class TeluguConnectApp {
   }
 
   listenAuth() {
+    let isAuthResolved = false;
+    setTimeout(() => {
+      if (!isAuthResolved && this.currentScreen === 'loading-screen') {
+        this.switchScreen('login-screen', false);
+      }
+    }, 3500);
+
     subscribeToAuthState(async (user) => {
+      isAuthResolved = true;
       if (user) {
         this.authUid = user.uid;
         this.authPhotoUrl = user.photoURL || '';

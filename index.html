@@ -1,768 +1,584 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <meta name="apple-mobile-web-app-capable" content="yes">
-    <meta name="mobile-web-app-capable" content="yes">
-    <meta name="theme-color" content="#ec4899">
-    <title>Telugu Connect</title>
-    <meta name="google-site-verification" content="Er9fC3c0UAV7MB00YMHYJtzsdThliTQQMKtMwiscCM8" />
-    
-    <script>
-        window.onerror = function(msg, url, lineNo, columnNo, error) {
-            console.error("❌ CRITICAL EXECUTOR FAULT: " + msg + " at Line: " + lineNo);
-            return false;
-        };
-    </script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content, viewport-fit=cover">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#ec4899">
+  <meta name="description" content="Telugu Connect - Meet Telugu youth around you! Discover, match, and chat in real time.">
 
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = { darkMode: 'class' }
-        if (localStorage.getItem('tc_theme') === 'dark') {
-            document.documentElement.classList.add('dark');
-        }
-    </script>
-    <style>
-        /* Anti-Copy Text Selection Restriction */
-        body { 
-            font-family: sans-serif; 
-            -webkit-tap-highlight-color: transparent; 
-            height: 100dvh; 
-            -webkit-user-select: none; 
-            -moz-user-select: none; 
-            -ms-user-select: none; 
-            user-select: none; 
-        }
-        input, textarea { -webkit-user-select: text; user-select: text; }
-        .screen { transition: opacity 0.3s ease; height: 100dvh; width: 100vw; }
-        .chat-bg { background-color: #efeae2; background-image: url('https://www.transparenttextures.com/patterns/cubes.png'); }
-        .dark .chat-bg { background-color: #0b141a; opacity: 0.95; }
-        @keyframes slideDown { from { top: -50px; opacity: 0; } to { top: 20px; opacity: 1; } }
-        .toast-animate { animation: slideDown 0.4s ease forwards; }
-        #profile-card { touch-action: none; will-change: transform, opacity; transition: transform 0.3s ease, opacity 0.3s ease; }
-    </style>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  <title>Telugu Connect</title>
+  <meta name="google-site-verification" content="Er9fC3c0UAV7MB00YMHYJtzsdThliTQQMKtMwiscCM8" />
+
+  <!-- PWA Manifest -->
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23ec4899'/%3E%3Cstop offset='100%25' stop-color='%23fb923c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='192' height='192' rx='42' fill='url(%23g)'/%3E%3Cpath d='M96 142.5l-9.1-8.3C44.7 96.2 30 82.9 30 67c0-12.8 10.2-23 23-23 7.2 0 14.1 3.4 18.5 8.7L96 79.5l24.5-26.8c4.4-5.3 11.3-8.7 18.5-8.7 12.8 0 23 10.2 23 23 0 15.9-14.7 29.2-56.9 67.2l-9.1 8.3z' fill='%23ffffff'/%3E%3C/svg%3E">
+
+  <!-- Tailwind CSS & FontAwesome -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = { darkMode: 'class' };
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+  
+  <!-- Custom Styles -->
+  <link rel="stylesheet" href="styles/main.css">
 </head>
-<body class="bg-gray-100 dark:bg-gray-900 w-screen overflow-hidden transition-colors duration-300 relative">
+<body class="bg-gray-100 dark:bg-gray-900 w-screen h-[100dvh] overflow-hidden transition-colors duration-300 relative text-gray-900 dark:text-gray-100">
 
-    <div id="toast-msg" class="hidden fixed left-1/2 transform -translate-x-1/2 z-[999] px-6 py-3 rounded-full text-white font-bold shadow-2xl text-center min-w-[250px] transition-all"></div>
+  <!-- Shared Datalist for Telugu Cities -->
+  <datalist id="telugu-cities-list"></datalist>
+
+  <!-- Toast Notification -->
+  <div id="toast-msg" class="hidden fixed left-1/2 -translate-x-1/2 z-[999] px-5 py-2.5 rounded-full text-white font-bold shadow-2xl text-center min-w-[220px] transition-all"></div>
+
+  <!-- 1. Loading Screen -->
+  <div id="loading-screen" class="screen flex flex-col justify-center items-center bg-gradient-to-tr from-pink-500 via-rose-500 to-orange-400 p-6 absolute inset-0 z-50 text-white">
+    <div class="w-20 h-20 bg-white/20 backdrop-blur-md rounded-3xl flex items-center justify-center text-4xl shadow-xl mb-4 animate-bounce">
+      💖
+    </div>
+    <h1 class="text-4xl md:text-5xl font-black mb-2 tracking-tight text-center drop-shadow-md">Telugu Connect</h1>
+    <p id="loading-status-text" class="text-sm font-medium tracking-widest uppercase opacity-90 animate-pulse text-center">Connecting to Telugu youth...</p>
     
-    <div id="loading-screen" class="screen flex flex-col justify-center items-center bg-gradient-to-r from-pink-500 to-orange-400 p-6 absolute inset-0 z-50" style="display: flex;">
-        <h1 class="text-4xl md:text-5xl font-extrabold text-white mb-2 animate-bounce drop-shadow-lg text-center tracking-tight">Telugu Connect</h1>
-        <p id="loading-status-text" class="text-white text-sm font-medium tracking-widest mt-2 uppercase animate-pulse">Connecting...</p>
-        
-        <div class="absolute bottom-8 text-white/80 text-xs font-bold tracking-widest select-none text-center w-full left-0 right-0 mx-auto px-4">
-               DEVELOPED BY <span class="text-white text-sm block text-center font-black mt-1">GUMMULA VINAY (heart hijacker)</span>
-        </div>
+    <div class="absolute bottom-8 text-white/80 text-xs font-bold tracking-widest select-none text-center w-full left-0 right-0 px-4">
+      DEVELOPED BY <span class="text-white text-sm block font-black mt-0.5">GUMMULA VINAY (heart hijacker)</span>
+    </div>
+  </div>
+
+  <!-- 2. Login Screen -->
+  <div id="login-screen" class="screen flex-col justify-center items-center bg-gradient-to-tr from-pink-500 via-rose-500 to-orange-400 p-6 absolute inset-0 z-40 overflow-y-auto" style="display: none;">
+    <div class="text-center mb-6 mt-8">
+      <div class="inline-flex w-16 h-16 bg-white/20 backdrop-blur-md rounded-2xl items-center justify-center text-3xl shadow-lg mb-2">
+        💑
+      </div>
+      <h1 class="text-4xl md:text-5xl font-black text-white drop-shadow-md">Telugu Connect</h1>
+      <p class="text-white/90 font-medium text-sm mt-1">Meet Telugu youth around you!</p>
     </div>
 
-    <div id="login-screen" class="screen flex-col justify-center items-center bg-gradient-to-r from-pink-500 to-orange-400 p-6 absolute inset-0 z-40 overflow-y-auto" style="display: none;">
-        <h1 class="text-5xl font-extrabold text-white mb-2 drop-shadow-md mt-10">Telugu Connect</h1>
-        <p class="text-white mb-8 text-center font-medium">Meet Telugu youths around you!</p>
-        <div class="bg-white p-6 rounded-3xl shadow-2xl w-full max-w-sm text-center mb-10">
-            <h2 class="text-xl font-bold mb-4 text-gray-800">Welcome To Telugu Connect!</h2>
-            
-            <div class="space-y-3 mb-6">
-                <input type="email" id="auth-email" placeholder="Email Address" class="w-full border-2 border-gray-100 rounded-xl p-3 outline-none focus:border-pink-500">
-                <input type="password" id="auth-password" placeholder="Password" class="w-full border-2 border-gray-100 rounded-xl p-3 outline-none focus:border-pink-500">
-                <div class="flex gap-2">
-                    <button onclick="handleEmailLogin()" class="w-1/2 bg-pink-500 text-white font-bold py-3 rounded-xl hover:bg-pink-600 active:scale-95 transition">Login</button>
-                    <button onclick="handleEmailSignUp()" class="w-1/2 bg-gray-200 text-gray-800 font-bold py-3 rounded-xl hover:bg-gray-300 active:scale-95 transition">Sign Up</button>
-                </div>
-            </div>
+    <div class="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl shadow-2xl w-full max-w-sm text-center mb-10 border border-white/20">
+      <h2 class="text-xl font-bold mb-4 text-gray-800 dark:text-white">Welcome Back!</h2>
+      
+      <div class="space-y-3 mb-5">
+        <input type="email" id="auth-email" autocomplete="email" placeholder="Email Address" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3.5 text-sm outline-none focus:border-pink-500 transition">
+        <input type="password" id="auth-password" autocomplete="current-password" placeholder="Password (6+ characters)" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3.5 text-sm outline-none focus:border-pink-500 transition">
 
-            <div class="flex items-center gap-2 mb-6">
-                <div class="h-px bg-gray-200 flex-1"></div>
-                <span class="text-xs text-gray-400 font-bold">OR</span>
-                <div class="h-px bg-gray-200 flex-1"></div>
-            </div>
-
-            <button onclick="handleGoogleLogin()" class="w-full bg-black text-white font-bold py-4 px-4 rounded-xl flex items-center justify-center gap-2 hover:bg-gray-800 transition active:scale-95 shadow-lg">
-                <span>Continue with Google</span>
-            </button>
-        </div>
-    </div>
-
-    <div id="profile-setup-screen" class="screen flex-col justify-center items-center bg-gradient-to-r from-pink-500 to-orange-400 p-6 overflow-y-auto absolute inset-0 z-40" style="display: none;">
-        <div class="bg-white dark:bg-gray-800 p-6 rounded-3xl shadow-2xl w-full max-w-sm my-auto mt-10">
-            <h2 class="text-2xl font-bold mb-4 text-gray-800 dark:text-white text-center">Your Profile</h2>
-            <div class="flex flex-col items-center mb-6">
-                <div id="setup-pic-preview" class="w-28 h-28 rounded-full bg-gray-200 border-4 border-pink-500 bg-cover bg-center flex items-center justify-center overflow-hidden relative shadow-md">
-                    <span class="text-xs text-gray-800 font-bold bg-white/80 px-2 py-1 rounded-md z-0 pointer-events-none">Choose Photo</span>
-                    <input type="file" accept="image/*" onchange="handleInstantPhotoPreview(event, 'setup')" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-                </div>
-            </div>
-            <div class="space-y-4">
-                <input type="text" id="setup-name" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 outline-none focus:border-pink-500" placeholder="Display Name">
-                <input type="text" id="setup-username" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 outline-none focus:border-pink-500" placeholder="Username (no spaces)">
-                <div class="flex gap-2">
-                    <input type="number" id="setup-age" min="18" max="99" class="w-1/2 border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 outline-none focus:border-pink-500" placeholder="Age">
-                    <select id="setup-gender" class="w-1/2 border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 outline-none focus:border-pink-500">
-                        <option value="">Gender</option>
-                        <option value="Male">Male</option>
-                        <option value="Female">Female</option>
-                    </select>
-                </div>
-                <input type="text" id="setup-city" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 outline-none focus:border-pink-500" placeholder="City (e.g., Hyderabad)">
-            </div>
-            <button onclick="saveProfileSetup()" id="setup-btn" class="w-full bg-pink-500 text-white font-bold py-4 mt-6 rounded-xl hover:bg-pink-600 shadow-lg active:scale-95 transition">Save & Enter</button>
-        </div>
-    </div>
-
-    <div id="settings-screen" class="screen flex-col w-full bg-gray-50 dark:bg-gray-900 overflow-y-auto absolute inset-0 z-40" style="display: none;">
-        <div class="bg-white dark:bg-gray-800 p-4 shadow-sm flex items-center gap-4 z-10 sticky top-0">
-            <button onclick="switchScreen('home-screen')" class="text-pink-600 font-bold text-xl active:scale-90">&larr;</button>
-            <h1 class="text-xl font-bold text-gray-800 dark:text-white">Settings</h1>
-        </div>
-        <div class="p-6 flex flex-col items-center pb-20">
-            <div id="edit-pic-preview" class="w-32 h-32 rounded-full bg-gray-200 border-4 border-pink-500 bg-cover bg-center mb-6 flex items-center justify-center overflow-hidden relative shadow-lg">
-                <span class="text-xs text-gray-800 font-bold bg-white/80 px-2 py-1 rounded-md z-0 pointer-events-none">Change Photo</span>
-                <input type="file" accept="image/*" onchange="handleInstantPhotoPreview(event, 'edit')" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-            </div>
-            
-            <div class="w-full max-w-sm space-y-4">
-                <input type="text" id="edit-name" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 outline-none focus:border-pink-500" placeholder="Name">
-                <input type="text" id="edit-city" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 outline-none focus:border-pink-500" placeholder="City">
-                <textarea id="edit-bio" rows="3" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 outline-none focus:border-pink-500" placeholder="Bio"></textarea>
-                <button onclick="saveEditedProfile()" id="update-profile-btn" class="w-full bg-pink-500 text-white font-bold py-4 mt-4 rounded-xl hover:bg-pink-600 shadow-lg active:scale-95 transition">Update Profile</button>
-            </div>
-            
-            <div class="w-full max-w-sm mt-10 border-t border-gray-200 dark:border-gray-700 pt-6">
-                <h3 class="text-lg font-bold text-gray-800 dark:text-white mb-4">Blocked Users 🚫</h3>
-                <div id="blocked-users-list" class="space-y-3"><p class="text-sm text-gray-500">Loading...</p></div>
-            </div>
-            
-            <button onclick="logoutApp()" class="w-full max-w-sm border-2 border-gray-300 text-gray-700 dark:text-gray-300 font-bold py-3 mt-10 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-800 active:scale-95 transition">Logout</button>
-            <button onclick="deleteAccount()" class="w-full max-w-sm bg-red-50 border-2 border-red-500 text-red-500 font-bold py-3 mt-4 rounded-xl hover:bg-red-500 hover:text-white dark:bg-transparent dark:hover:bg-red-600 transition active:scale-95">Delete Account 🗑️</button>
-            
-            <div class="w-full max-w-sm mt-10 border-t border-gray-200 dark:border-gray-700 pt-6 text-center select-none">
-                <p class="text-xs font-bold text-gray-400 tracking-widest uppercase">Developed By</p>
-                <h4 class="text-lg font-black text-pink-500 dark:text-pink-400 mt-1">GUMMULA VINAY (heart hijacker)<span class="text-xs font-medium text-gray-500 dark:text-gray-400 block mt-0.5">(@asthetic_coder)</span></h4>
-                
-                <div class="flex justify-center gap-6 mt-4 text-xl">
-                    <a href="https://github.com/Vinayvs0143" target="_blank" class="text-gray-800 dark:text-white hover:text-pink-500 transition-colors"><i class="fa-brands fa-github"></i></a>
-                    <a href="https://www.instagram.com/_heart_hijacker_0143_?igsh=N3UxdXZuNDNyMGE1" target="_blank" class="text-pink-500 hover:scale-110 transition-transform"><i class="fa-brands fa-instagram"></i></a>
-                    <a href="mailto:vinaygummula71@gmail.com" class="text-red-500 hover:text-pink-500 transition-colors"><i class="fa-solid fa-envelope"></i></a>
-                    <a href="https://www.linkedin.com/in/vinay-gummula-89684630a?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" class="text-blue-600 hover:text-pink-500 transition-colors"><i class="fa-brands fa-linkedin"></i></a>
-                </div>
-                <p class="text-[10px] text-gray-400 mt-4 font-semibold tracking-wider">© 2026 Telugu Connect. All Rights Reserved.</p>
-            </div>        
-        </div>
-    </div>
-   <div id="home-screen" class="screen flex-col w-full bg-gray-50 dark:bg-gray-900 relative transition-colors absolute inset-0 z-30" style="display: none;">
-        <div id="match-overlay" class="absolute inset-0 bg-black/95 z-50 flex-col justify-center items-center p-6 text-center backdrop-blur-sm" style="display: none;">
-            <h1 class="text-6xl font-extrabold text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-orange-400 mb-2 animate-pulse">Match! 💖</h1>
-            <p class="text-white text-lg mb-8">You both liked each other.</p>
-            <div class="flex gap-4 mb-10">
-                <div id="match-my-pic" class="w-28 h-28 rounded-full border-4 border-white bg-cover bg-center shadow-2xl"></div>
-                <div id="match-their-pic" class="w-28 h-28 rounded-full border-4 border-white bg-cover bg-center shadow-2xl"></div>
-            </div>
-            <button onclick="goToChatFromMatch()" class="bg-gradient-to-r from-pink-500 to-orange-400 text-white font-bold py-4 px-10 rounded-full w-full max-w-xs mb-4 shadow-xl active:scale-95 transition transform">Chat Now 💬</button>
-            <button onclick="closeMatchOverlay()" class="text-gray-300 font-medium active:scale-95 transition">Keep Swiping</button>
-        </div>
-
-        <div class="bg-white dark:bg-gray-800 p-4 shadow-sm flex justify-between items-center z-10">
-            <h1 class="text-2xl font-black text-pink-500 tracking-tighter">Telugu Connect</h1>
-            <div class="flex gap-4 items-center">
-                <button onclick="toggleDarkMode()" class="text-xl text-gray-700 dark:text-yellow-400 active:scale-75 transition"><i class="fa-solid fa-moon dark:hidden"></i><i class="fa-solid fa-sun hidden dark:block"></i></button>
-                <button onclick="openSettings()" class="text-xl text-gray-700 dark:text-gray-300 active:scale-75 transition"><i class="fa-solid fa-gear"></i></button>
-                <button onclick="openChatList()" class="bg-pink-100 dark:bg-gray-700 text-pink-600 dark:text-white px-4 py-1.5 rounded-full font-bold active:scale-95 transition shadow-sm text-sm">Chats</button>
-            </div>
-        </div>
-
-        <div class="flex-1 p-4 flex justify-center items-center relative overflow-hidden" id="feed-container">
-            <div id="profile-card" class="bg-white dark:bg-gray-800 w-full max-w-sm rounded-3xl shadow-2xl overflow-hidden relative"></div>
-        </div>
-
-        <div class="p-6 flex justify-center gap-8 mb-4 z-10" id="action-buttons-layer">
-            <button onclick="handleAction('pass')" class="bg-white dark:bg-gray-800 text-red-500 shadow-xl rounded-full h-16 w-16 text-3xl font-bold active:scale-75 transition border border-gray-100 dark:border-gray-700 flex items-center justify-center">✕</button>
-            <button onclick="handleAction('like')" class="bg-gradient-to-r from-pink-500 to-orange-400 text-white shadow-xl rounded-full h-16 w-16 text-3xl font-bold active:scale-75 transition flex items-center justify-center">♥</button>
-        </div>
-    </div>
-
-    <div id="chat-list-screen" class="screen flex-col w-full bg-white dark:bg-gray-900 overflow-y-auto absolute inset-0 z-40" style="display: none;">
-        <div class="bg-[#075e54] dark:bg-[#202c33] text-white p-4 shadow-md flex items-center gap-4 z-10 sticky top-0 transition-colors">
-            <button onclick="switchScreen('home-screen')" class="font-bold text-2xl active:scale-90 transition">&larr;</button>
-            <h1 class="text-xl font-bold">Your Matches</h1>
-        </div>
-        <div id="chat-list-container" class="flex-1 divide-y divide-gray-100 dark:divide-gray-800"></div>
-    </div>
-
-    <div id="chat-screen" class="screen flex-col w-full bg-white dark:bg-gray-900 relative absolute inset-0 z-50" style="display: none;">
-        <div class="bg-[#075e54] dark:bg-[#202c33] text-white p-4 shadow-md flex items-center gap-3 z-10 transition-colors cursor-pointer" onclick="viewTargetProfileFromChat()">
-            <button onclick="event.stopPropagation(); exitChat();" class="font-bold text-2xl active:scale-90 transition mr-1">&larr;</button>
-            <div id="chat-header-pic" class="w-10 h-10 rounded-full bg-gray-300 bg-cover bg-center shadow-sm"></div>
-            <div class="flex-1">
-                <h1 id="chat-header-name" class="font-bold leading-tight">Chat</h1>
-                <p id="chat-header-status" class="text-xs text-gray-200 font-medium h-4">Connecting...</p>
-            </div>
-            <button onclick="event.stopPropagation(); blockUser();" class="text-red-400 hover:text-red-300 font-bold text-xl p-2" title="Block User"><i class="fa-solid fa-ban"></i></button>
+        <div class="flex justify-end">
+          <button type="button" id="auth-forgot-password-btn" class="text-xs font-bold text-pink-500 hover:text-pink-600 dark:text-pink-400 hover:underline transition py-0.5">
+            Forgot Password?
+          </button>
         </div>
         
-        <div class="flex-1 p-4 overflow-y-auto chat-bg flex flex-col gap-2" id="chat-messages-container"></div>
-        
-        <div class="p-3 bg-[#f0f0f0] dark:bg-[#202c33] flex gap-2 items-center border-t border-gray-300 dark:border-gray-700 w-full z-50 shrink-0 pb-6 transition-colors">
-            <input type="text" id="msg-input" oninput="handleTyping()" placeholder="Type a message..." class="flex-1 bg-white dark:bg-[#2a3942] dark:text-white rounded-full px-5 py-3.5 outline-none shadow-sm text-gray-800 focus:ring-2 focus:ring-[#128C7E] transition-colors">
-            <button onclick="sendLiveMessage()" class="bg-[#128C7E] dark:bg-[#00a884] text-white rounded-full w-12 h-12 flex items-center justify-center font-bold shadow-md hover:bg-[#075e54] active:scale-90 shrink-0 transition-colors">➤</button>
+        <div class="flex gap-2 pt-1">
+          <button id="auth-email-login-btn" class="w-1/2 bg-pink-500 text-white font-bold py-3.5 rounded-xl hover:bg-pink-600 active:scale-95 transition text-sm shadow-md">
+            Login
+          </button>
+          <button id="auth-email-signup-btn" class="w-1/2 bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-white font-bold py-3.5 rounded-xl hover:bg-gray-200 dark:hover:bg-gray-600 active:scale-95 transition text-sm">
+            Sign Up
+          </button>
         </div>
+      </div>
+
+      <div class="flex items-center gap-2 mb-5">
+        <div class="h-px bg-gray-200 dark:bg-gray-700 flex-1"></div>
+        <span class="text-xs text-gray-400 font-bold uppercase tracking-wider">Or</span>
+        <div class="h-px bg-gray-200 dark:bg-gray-700 flex-1"></div>
+      </div>
+
+      <button id="auth-google-btn" class="w-full bg-black text-white font-bold py-3.5 px-4 rounded-xl flex items-center justify-center gap-3 hover:bg-gray-800 transition active:scale-95 shadow-lg text-sm">
+        <i class="fa-brands fa-google text-pink-500"></i>
+        <span>Continue with Google</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- 3. Profile Setup Screen -->
+  <div id="profile-setup-screen" class="screen flex-col justify-center items-center bg-gradient-to-tr from-pink-500 via-rose-500 to-orange-400 p-6 overflow-y-auto absolute inset-0 z-40" style="display: none;">
+    <div class="bg-white dark:bg-gray-800 p-6 md:p-8 rounded-3xl shadow-2xl w-full max-w-sm my-auto mt-6 mb-8 border border-white/20">
+      <h2 class="text-2xl font-black mb-1 text-gray-800 dark:text-white text-center">Complete Your Profile</h2>
+      <p class="text-xs text-gray-500 dark:text-gray-400 text-center mb-5">Tell Telugu youth who you are</p>
+
+      <div class="flex flex-col items-center mb-5">
+        <div id="setup-pic-preview" class="w-28 h-28 rounded-full bg-gray-100 dark:bg-gray-700 border-4 border-pink-500 bg-cover bg-center flex items-center justify-center overflow-hidden relative shadow-lg cursor-pointer">
+          <span class="text-[11px] text-gray-800 font-bold bg-white/90 px-2.5 py-1 rounded-md z-0 pointer-events-none shadow-sm">Choose Photo</span>
+          <input type="file" id="setup-pic-file" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <input type="text" id="setup-name" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="Display Name (e.g. Vinay)">
+        <input type="text" id="setup-username" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="Username (no spaces, e.g. vinay_01)">
+        
+        <div class="flex gap-2">
+          <input type="number" id="setup-age" min="18" max="99" class="w-1/2 border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="Age (18+)">
+          <select id="setup-gender" class="w-1/2 border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500">
+            <option value="">Gender</option>
+            <option value="Male">Male</option>
+            <option value="Female">Female</option>
+            <option value="Other">Other</option>
+          </select>
+        </div>
+
+        <input type="text" id="setup-city" list="telugu-cities-list" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="City (e.g. Hyderabad, Vizag, Vijayawada)">
+
+        <select id="setup-looking-for" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500"></select>
+
+        <div class="pt-1">
+          <label class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider block mb-2">Select Interests (up to 5)</label>
+          <div id="setup-interests-picker" class="flex flex-wrap gap-1.5 max-h-32 overflow-y-auto p-1"></div>
+        </div>
+      </div>
+
+      <button id="setup-save-btn" class="w-full bg-gradient-to-r from-pink-500 to-orange-400 text-white font-bold py-3.5 mt-5 rounded-xl hover:opacity-95 shadow-lg active:scale-95 transition text-sm">
+        Save & Enter 🚀
+      </button>
+    </div>
+  </div>
+
+  <!-- 4. Home Screen (Discovery Feed) -->
+  <div id="home-screen" class="screen flex-col w-full bg-gray-50 dark:bg-gray-900 relative absolute inset-0 z-30 transition-colors" style="display: none;">
+    <!-- Top Header -->
+    <header class="bg-white/90 dark:bg-gray-800/90 backdrop-blur-md px-4 py-3 shadow-sm flex justify-between items-center z-10 border-b border-gray-100 dark:border-gray-800 shrink-0">
+      <div class="flex items-center gap-2">
+        <span class="text-2xl">💖</span>
+        <h1 class="text-xl sm:text-2xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-orange-400 tracking-tight">Telugu Connect</h1>
+      </div>
+      <div class="flex gap-2 items-center">
+        <!-- Incoming Likes Pill -->
+        <span id="home-likes-badge" class="hidden bg-pink-100 dark:bg-pink-950/60 text-pink-600 dark:text-pink-300 text-[11px] font-extrabold px-2.5 py-1 rounded-full border border-pink-200 dark:border-pink-800 animate-pulse"></span>
+
+        <!-- Filter Button -->
+        <button id="top-filter-btn" class="relative text-base text-gray-700 dark:text-gray-200 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition" title="Discovery Filters">
+          <i class="fa-solid fa-sliders"></i>
+          <span id="filter-active-dot" class="hidden absolute top-1 right-1 w-2 h-2 bg-pink-500 rounded-full"></span>
+        </button>
+
+        <!-- Theme Toggle -->
+        <button id="top-dark-toggle" class="text-base text-gray-700 dark:text-yellow-400 bg-gray-100 dark:bg-gray-700 w-9 h-9 rounded-full flex items-center justify-center active:scale-90 transition" title="Toggle Theme">
+          <i class="fa-solid fa-moon dark:hidden"></i>
+          <i class="fa-solid fa-sun hidden dark:block"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Card Deck Feed Container -->
+    <main class="flex-1 px-4 pt-3 pb-1 flex justify-center items-center relative overflow-hidden" id="feed-container">
+      <!-- SwipeDeck mounts here -->
+    </main>
+
+    <!-- Swipe Actions Layer -->
+    <div class="px-6 py-2.5 flex justify-center items-center gap-4 sm:gap-6 z-10 shrink-0" id="deck-actions-layer">
+      <button id="deck-btn-undo" class="bg-white dark:bg-gray-800 text-amber-500 shadow-lg rounded-full h-11 w-11 text-base font-bold active:scale-75 transition border border-gray-100 dark:border-gray-700 flex items-center justify-center opacity-40 cursor-not-allowed" title="Rewind Last Swipe" disabled>
+        <i class="fa-solid fa-rotate-left"></i>
+      </button>
+      <button id="deck-btn-pass" class="bg-white dark:bg-gray-800 text-red-500 shadow-xl rounded-full h-14 w-14 text-2xl font-bold active:scale-75 transition border border-gray-100 dark:border-gray-700 flex items-center justify-center hover:bg-red-50 dark:hover:bg-gray-700" title="Pass">
+        ✕
+      </button>
+      <button id="deck-btn-superlike" class="bg-white dark:bg-gray-800 text-blue-500 shadow-lg rounded-full h-12 w-12 text-lg font-bold active:scale-75 transition border border-gray-100 dark:border-gray-700 flex items-center justify-center hover:bg-blue-50 dark:hover:bg-gray-700" title="Super Connect">
+        <i class="fa-solid fa-star"></i>
+      </button>
+      <button id="deck-btn-like" class="bg-gradient-to-r from-pink-500 to-orange-400 text-white shadow-xl rounded-full h-14 w-14 text-2xl font-bold active:scale-75 transition flex items-center justify-center hover:opacity-90" title="Like">
+        ♥
+      </button>
     </div>
 
-    <div id="user-details-modal" class="fixed inset-0 bg-black/80 z-[100] hidden flex-col justify-center items-center p-4 backdrop-blur-md">
-        <div class="bg-white p-0 dark:bg-gray-800 w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl relative border border-gray-100 dark:border-gray-700 max-h-[90dvh] overflow-y-auto">
-            <button onclick="closeProfileModal()" class="absolute top-4 right-4 bg-black/60 text-white w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg z-50 transition active:scale-90"><i class="fa-solid fa-xmark"></i></button>
-            <div id="modal-user-pic" class="w-full h-72 bg-cover bg-center relative"></div>
-            <div class="p-6 space-y-4">
-                <div>
-                    <h2 id="modal-user-name-age" class="text-2xl font-black text-gray-800 dark:text-white"></h2>
-                    <p id="modal-user-username" class="text-pink-500 font-bold text-sm mt-0.5"></p>
-                </div>
-                <div class="flex items-center gap-2 text-gray-600 dark:text-gray-300 font-medium">
-                    <i class="fa-solid fa-location-dot text-pink-500 w-5"></i>
-                    <span id="modal-user-city"></span>
-                </div>
-                <div class="border-t border-gray-100 dark:border-gray-700 pt-3">
-                    <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Bio Details</h4>
-                    <p id="modal-user-bio" class="text-sm text-gray-600 dark:text-gray-300 leading-relaxed bg-gray-50 dark:bg-gray-700/50 p-3 rounded-xl italic"></p>
-                </div>
-            </div>
-        </div>
+    <!-- Bottom Navigation Bar (Android Material-inspired) -->
+    <nav class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex justify-around items-center pt-2 safe-bottom z-20 shrink-0 shadow-inner">
+      <button id="nav-home-discover" class="flex flex-col items-center gap-0.5 text-pink-500 font-bold text-xs px-5 py-1">
+        <i class="fa-solid fa-fire text-lg"></i>
+        <span>Discover</span>
+      </button>
+      <button id="nav-home-chats" class="relative flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+        <i class="fa-solid fa-comment-dots text-lg"></i>
+        <span>Chats</span>
+        <span id="nav-unread-badge" class="hidden absolute top-0 right-3 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
+      </button>
+      <button id="nav-home-profile" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+        <i class="fa-solid fa-user-gear text-lg"></i>
+        <span>Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 5. Chat List Screen -->
+  <div id="chat-list-screen" class="screen flex-col w-full bg-white dark:bg-gray-900 absolute inset-0 z-40" style="display: none;">
+    <div class="bg-[#075e54] dark:bg-[#202c33] text-white p-4 shadow-md flex items-center gap-4 z-10 sticky top-0 transition-colors shrink-0">
+      <button id="chat-list-back-btn" class="font-bold text-2xl active:scale-90 transition">&larr;</button>
+      <h1 class="text-xl font-bold flex-1">Your Matches</h1>
     </div>
 
-    <script>
-        function switchScreen(targetScreenId) {
-            document.querySelectorAll('.screen').forEach(s => { s.style.display = 'none'; });
-            const target = document.getElementById(targetScreenId);
-            if(target) target.style.display = 'flex';
-            localStorage.setItem('tc_last_screen', targetScreenId);
-        }
+    <!-- Search Matches Input -->
+    <div class="p-3 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-100 dark:border-gray-800 shrink-0">
+      <div class="relative flex items-center">
+        <i class="fa-solid fa-magnifying-glass text-gray-400 absolute left-3.5 text-xs"></i>
+        <input type="search" id="chat-list-search" placeholder="Search matches by name or city..." class="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full pl-9 pr-4 py-2 text-sm outline-none focus:border-pink-500 dark:text-white transition">
+      </div>
+    </div>
 
-        window.showToast = (msg, type = 'success') => {
-            const toast = document.getElementById('toast-msg');
-            toast.innerText = msg;
-            toast.className = `toast-animate fixed top-[40px] left-1/2 transform -translate-x-1/2 z-[999] px-6 py-3 rounded-full text-white font-bold shadow-2xl text-center min-w-[250px] ${type === 'error' ? 'bg-red-500' : 'bg-gray-900'}`;
-            toast.style.display = 'block';
-            setTimeout(() => { toast.style.display = 'none'; }, 3000);
-        }
+    <div id="chat-list-container" class="flex-1 divide-y divide-gray-100 dark:divide-gray-800 overflow-y-auto"></div>
 
-        window.toggleDarkMode = () => { 
-            document.documentElement.classList.toggle('dark');
-            const isDark = document.documentElement.classList.contains('dark');
-            localStorage.setItem('tc_theme', isDark ? 'dark' : 'light'); 
-        }
+    <!-- Bottom Navigation Bar on Chats -->
+    <nav class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex justify-around items-center pt-2 safe-bottom z-20 shrink-0 shadow-inner">
+      <button id="nav-chats-discover" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+        <i class="fa-solid fa-fire text-lg"></i>
+        <span>Discover</span>
+      </button>
+      <button id="nav-chats-chats" class="relative flex flex-col items-center gap-0.5 text-[#075e54] dark:text-[#00a884] font-bold text-xs px-5 py-1">
+        <i class="fa-solid fa-comment-dots text-lg"></i>
+        <span>Chats</span>
+      </button>
+      <button id="nav-chats-profile" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+        <i class="fa-solid fa-user-gear text-lg"></i>
+        <span>Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 6. Chat Screen (WhatsApp Style) -->
+  <div id="chat-screen" class="screen flex-col w-full bg-white dark:bg-gray-900 relative absolute inset-0 z-50" style="display: none;">
+    <!-- Chat Header -->
+    <header class="bg-[#075e54] dark:bg-[#202c33] text-white p-3.5 shadow-md flex items-center gap-3 z-10 transition-colors shrink-0">
+      <button id="chat-back-btn" class="font-bold text-2xl active:scale-90 transition mr-1">&larr;</button>
+      
+      <div id="chat-header-info" class="flex items-center gap-3 flex-1 cursor-pointer min-w-0">
+        <div id="chat-header-pic" class="w-10 h-10 rounded-full bg-gray-300 bg-cover bg-center shadow-sm shrink-0"></div>
+        <div class="flex-1 min-w-0">
+          <h1 id="chat-header-name" class="font-bold leading-tight truncate text-sm md:text-base">Chat</h1>
+          <p id="chat-header-status" class="text-xs text-gray-200 font-medium h-4 truncate">Connecting...</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="chat-report-btn" class="text-yellow-300 hover:text-yellow-200 text-lg p-2 transition active:scale-90" title="Report User">
+          <i class="fa-solid fa-triangle-exclamation"></i>
+        </button>
+        <button id="chat-block-btn" class="text-red-400 hover:text-red-300 text-lg p-2 transition active:scale-90" title="Block User">
+          <i class="fa-solid fa-ban"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Messages Container -->
+    <div class="flex-1 p-4 overflow-y-auto chat-bg flex flex-col gap-2" id="chat-messages-container"></div>
+
+    <!-- Reply / Edit Context Banner -->
+    <div id="chat-context-bar" class="hidden px-4 py-2 bg-gray-100 dark:bg-gray-800 border-t border-l-4 border-gray-200 dark:border-gray-700 border-l-pink-500 flex items-center justify-between gap-3 z-20 shrink-0">
+      <div class="min-w-0 flex-1">
+        <p id="chat-context-title" class="text-xs font-bold text-pink-600 dark:text-pink-400 truncate"></p>
+        <p id="chat-context-preview" class="text-xs text-gray-600 dark:text-gray-300 truncate"></p>
+      </div>
+      <button id="chat-context-cancel" class="text-gray-400 hover:text-gray-600 p-1 text-base">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+
+    <!-- Voice Note Recording Status Bar -->
+    <div id="chat-recording-bar" class="hidden p-3 bg-red-50 dark:bg-gray-800 border-t border-red-200 dark:border-gray-700 flex items-center justify-between z-20 shrink-0">
+      <div class="flex items-center gap-3">
+        <div class="w-3.5 h-3.5 rounded-full bg-red-500 recording-pulse"></div>
+        <span class="text-xs font-bold text-red-600 dark:text-red-400">Recording Voice Note...</span>
+        <span id="chat-recording-timer" class="text-xs font-mono font-bold text-gray-700 dark:text-gray-300">00:00</span>
+      </div>
+      <div class="flex gap-2">
+        <button id="chat-cancel-record" class="text-xs font-bold bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-lg active:scale-95 transition">
+          Cancel
+        </button>
+        <button id="chat-send-record" class="text-xs font-bold bg-pink-500 text-white px-3.5 py-1.5 rounded-lg shadow-sm active:scale-95 transition">
+          Send 🎙️
+        </button>
+      </div>
+    </div>
+
+    <!-- Chat Input Footer -->
+    <footer class="p-2.5 safe-bottom bg-[#f0f0f0] dark:bg-[#202c33] flex gap-2 items-center border-t border-gray-300 dark:border-gray-700 w-full z-10 shrink-0 transition-colors">
+      <label class="w-10 h-10 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer transition active:scale-90 shrink-0" title="Attach Image">
+        <i class="fa-solid fa-paperclip text-lg"></i>
+        <input type="file" id="chat-image-input" accept="image/*" class="hidden">
+      </label>
+
+      <input type="text" id="msg-input" placeholder="Type a message..." class="flex-1 bg-white dark:bg-[#2a3942] dark:text-white rounded-full px-4 py-3 outline-none shadow-sm text-sm text-gray-800 focus:ring-2 focus:ring-[#128C7E] transition-colors">
+
+      <button id="chat-mic-btn" class="w-10 h-10 rounded-full flex items-center justify-center text-gray-600 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer transition active:scale-90 shrink-0" title="Record voice note">
+        <i class="fa-solid fa-microphone text-lg"></i>
+      </button>
+
+      <button id="chat-send-btn" class="bg-[#128C7E] dark:bg-[#00a884] text-white rounded-full w-10 h-10 flex items-center justify-center font-bold shadow-md hover:bg-[#075e54] active:scale-90 shrink-0 transition-colors">
+        <i class="fa-solid fa-paper-plane text-sm"></i>
+      </button>
+    </footer>
+  </div>
+
+  <!-- 7. Settings Screen -->
+  <div id="settings-screen" class="screen flex-col w-full bg-gray-50 dark:bg-gray-900 overflow-y-auto absolute inset-0 z-40" style="display: none;">
+    <div class="bg-white dark:bg-gray-800 p-4 shadow-sm flex items-center gap-4 z-10 sticky top-0 border-b border-gray-100 dark:border-gray-700">
+      <button id="settings-back-btn" class="text-pink-600 font-bold text-xl active:scale-90">&larr;</button>
+      <h1 class="text-xl font-bold text-gray-800 dark:text-white">Settings & Profile</h1>
+    </div>
+
+    <div class="p-6 flex flex-col items-center pb-24 max-w-md mx-auto w-full">
+      <!-- Android PWA Install Card (shown automatically when browser supports install prompt) -->
+      <div id="pwa-install-card" class="hidden w-full mb-6 bg-gradient-to-r from-pink-500 to-orange-400 text-white p-4 rounded-2xl shadow-lg flex items-center justify-between gap-3">
+        <div>
+          <h4 class="font-black text-sm">Install Telugu Connect App 📱</h4>
+          <p class="text-[11px] opacity-90">Add to your Android home screen for a native full-screen experience.</p>
+        </div>
+        <button id="pwa-install-btn" class="bg-white text-pink-600 font-extrabold text-xs px-3.5 py-2 rounded-xl shadow active:scale-95 transition shrink-0">
+          Install
+        </button>
+      </div>
+
+      <div id="edit-pic-preview" class="w-32 h-32 rounded-full bg-gray-200 dark:bg-gray-700 border-4 border-pink-500 bg-cover bg-center mb-5 flex items-center justify-center overflow-hidden relative shadow-lg cursor-pointer">
+        <span class="text-xs text-gray-800 font-bold bg-white/80 px-2.5 py-1 rounded-md z-0 pointer-events-none">Change Photo</span>
+        <input type="file" id="edit-pic-file" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
+      </div>
+      
+      <div class="w-full space-y-3.5">
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Display Name</label>
+          <input type="text" id="edit-name" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="Name">
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">City</label>
+          <input type="text" id="edit-city" list="telugu-cities-list" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="City">
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Looking For</label>
+          <select id="edit-looking-for" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500"></select>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Bio</label>
+          <textarea id="edit-bio" rows="3" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500 resize-none" placeholder="Tell something about you..."></textarea>
+        </div>
+
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Your Interests (up to 5)</label>
+          <div id="settings-interests-picker" class="flex flex-wrap gap-1.5 p-1 max-h-36 overflow-y-auto"></div>
+        </div>
+
+        <button id="update-profile-btn" class="w-full bg-pink-500 text-white font-bold py-3.5 mt-2 rounded-xl hover:bg-pink-600 shadow-lg active:scale-95 transition text-sm">
+          Update Profile
+        </button>
+      </div>
+      
+      <!-- Blocked Users Section -->
+      <div class="w-full mt-8 border-t border-gray-200 dark:border-gray-700 pt-6">
+        <h3 class="text-base font-bold text-gray-800 dark:text-white mb-3">Blocked Users 🚫</h3>
+        <div id="blocked-users-list" class="space-y-2.5 max-h-48 overflow-y-auto">
+          <p class="text-xs text-gray-400">Loading...</p>
+        </div>
+      </div>
+      
+      <!-- Account Actions -->
+      <div class="w-full mt-6 space-y-3">
+        <button id="settings-logout-btn" class="w-full border-2 border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold py-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 active:scale-95 transition text-sm">
+          Logout
+        </button>
+        <button id="settings-delete-btn" class="w-full bg-red-50 dark:bg-red-950/30 border-2 border-red-500 text-red-500 font-bold py-3 rounded-xl hover:bg-red-500 hover:text-white transition active:scale-95 text-sm">
+          Delete Account 🗑️
+        </button>
+      </div>
+      
+      <!-- Developer Credits -->
+      <div class="w-full mt-10 border-t border-gray-200 dark:border-gray-700 pt-6 text-center select-none">
+        <p class="text-xs font-bold text-gray-400 tracking-widest uppercase">Developed By</p>
+        <h4 class="text-lg font-black text-pink-500 dark:text-pink-400 mt-1">
+          GUMMULA VINAY (heart hijacker)
+          <span class="text-xs font-medium text-gray-500 dark:text-gray-400 block mt-0.5">(@asthetic_coder)</span>
+        </h4>
         
-        let isAuthResolved = false;
-        setTimeout(() => {
-            if(!isAuthResolved) {
-                switchScreen('login-screen');
-            }
-        }, 2500);
-    </script>
+        <div class="flex justify-center gap-6 mt-4 text-xl">
+          <a href="https://github.com/Vinayvs0143" target="_blank" rel="noopener noreferrer" class="text-gray-800 dark:text-white hover:text-pink-500 transition-colors" title="GitHub"><i class="fa-brands fa-github"></i></a>
+          <a href="https://www.instagram.com/_heart_hijacker_0143_?igsh=N3UxdXZuNDNyMGE1" target="_blank" rel="noopener noreferrer" class="text-pink-500 hover:scale-110 transition-transform" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
+          <a href="mailto:vinaygummula71@gmail.com" class="text-red-500 hover:text-pink-500 transition-colors" title="Email"><i class="fa-solid fa-envelope"></i></a>
+          <a href="https://www.linkedin.com/in/vinay-gummula-89684630a?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-pink-500 transition-colors" title="LinkedIn"><i class="fa-brands fa-linkedin"></i></a>
+        </div>
+        <p class="text-[11px] text-gray-400 mt-4 font-semibold tracking-wider">© 2026 Telugu Connect. All Rights Reserved.</p>
+      </div>        
+    </div>
+  </div>
 
-    <script type="module">
-        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js";
-        import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut, deleteUser, signInWithEmailAndPassword, createUserWithEmailAndPassword, setPersistence, browserLocalPersistence } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-auth.js";
-        import { getFirestore, doc, setDoc, getDoc, collection, query, where, getDocs, addDoc, onSnapshot, orderBy, serverTimestamp, deleteDoc, updateDoc } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
+  <!-- Modal: Discovery Filters -->
+  <div id="filter-modal" class="fixed inset-0 bg-black/75 z-[110] hidden flex-col justify-center items-center p-4 backdrop-blur-sm">
+    <div class="bg-white dark:bg-gray-800 w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-gray-100 dark:border-gray-700">
+      <div class="flex justify-between items-center mb-4">
+        <h3 class="text-lg font-black text-gray-800 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-pink-500"></i> Discovery Filters
+        </h3>
+        <button id="filter-close-btn" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
 
-        const firebaseConfig = {
-            apiKey: "AIzaSyC2vOFa2aMwQFa2KEej0ZuXVFQUHUQTZEc",
-            authDomain: "telugu-connect-64786.firebaseapp.com",
-            projectId: "telugu-connect-64786"
-        };
+      <div class="space-y-4">
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Show Me</label>
+          <select id="filter-gender" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500">
+            <option value="auto">Recommended (Default)</option>
+            <option value="Female">Women</option>
+            <option value="Male">Men</option>
+            <option value="Everyone">Everyone</option>
+          </select>
+        </div>
 
-        const app = initializeApp(firebaseConfig);
-        window.auth = getAuth(app); 
-        setPersistence(window.auth, browserLocalPersistence);
-        window.db = getFirestore(app); window.provider = new GoogleAuthProvider();
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">City</label>
+          <select id="filter-city" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500"></select>
+        </div>
 
-        window.currentUserData = null; window.feedProfiles = []; window.currentFeedIndex = 0;   
-        window.matchedProfileData = null; window.activeChatId = null; 
-        window.unsubscribeChatListener = null; window.unsubscribeStatusListener = null; window.unsubscribeTypingListener = null;
-        window.pendingBase64Photo = null; window.blockedUidList = []; window.swipedUidList = [];
-        window.chatListUnsubscribers = [];
-        let typingTimeout = null;
-        let targetUserOnlineStatus = false;
+        <div>
+          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Age Range</label>
+          <div class="flex items-center gap-2">
+            <input type="number" id="filter-min-age" min="18" max="99" value="18" class="w-1/2 border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="Min">
+            <span class="text-gray-400 font-bold">-</span>
+            <input type="number" id="filter-max-age" min="18" max="99" value="60" class="w-1/2 border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="Max">
+          </div>
+        </div>
+      </div>
 
-        // DYNAMIC PROFANITY FILTER LIST SETUP (Idea 9)
-        const BAD_WORDS_LIST = ["pichi","boku","lanja","lanjodka","puku","guda","munda","dengu","yedava","bastard","asshole","bitch"];
-        
-        const filterBadWords = (text) => {
-            let cleanText = text;
-            BAD_WORDS_LIST.forEach(word => {
-                const regex = new RegExp("\\b" + word + "\\b", "gi");
-                if(cleanText.match(regex)) { cleanText = cleanText.replace(regex, "*".repeat(word.length)); }
-            });
-            return cleanText;
-        };
+      <div class="flex gap-2 mt-6">
+        <button id="filter-reset-btn" class="w-1/3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold py-3 rounded-xl text-sm active:scale-95 transition">
+          Reset
+        </button>
+        <button id="filter-apply-btn" class="w-2/3 bg-gradient-to-r from-pink-500 to-orange-400 text-white font-bold py-3 rounded-xl text-sm shadow-lg active:scale-95 transition">
+          Apply Filters
+        </button>
+      </div>
+    </div>
+  </div>
 
-        const hasBadWords = (text) => {
-            return BAD_WORDS_LIST.some(word => text.toLowerCase().includes(word));
-        };
+  <!-- Modal: Match Overlay -->
+  <div id="match-overlay" class="fixed inset-0 bg-black/95 z-[115] flex-col justify-center items-center p-6 text-center backdrop-blur-md" style="display: none;">
+    <h1 class="text-5xl md:text-6xl font-black text-transparent bg-clip-text bg-gradient-to-r from-pink-500 to-orange-400 mb-2 animate-pulse">
+      Match! 💖
+    </h1>
+    <p id="match-subtitle" class="text-white text-base md:text-lg mb-8">You both liked each other.</p>
+    
+    <div class="flex gap-4 mb-8">
+      <div id="match-my-pic" class="w-24 h-24 md:w-28 md:h-28 rounded-full border-4 border-white bg-cover bg-center shadow-2xl"></div>
+      <div id="match-their-pic" class="w-24 h-24 md:w-28 md:h-28 rounded-full border-4 border-white bg-cover bg-center shadow-2xl"></div>
+    </div>
 
-        // PROFILE DISPLAY INSPECTOR OPERATORS (Idea 6 & 7)
-        window.openProfileModal = (userData) => {
-            document.getElementById('modal-user-pic').style.backgroundImage = `url('${userData.profilePicUrl}')`;
-            document.getElementById('modal-user-name-age').innerText = `${userData.name}, ${userData.age}`;
-            document.getElementById('modal-user-username').innerText = `@${userData.username || 'user'}`;
-            document.getElementById('modal-user-city').innerText = userData.city || 'Not Specified';
-            document.getElementById('modal-user-bio').innerText = userData.bio || 'Hey there! I am using Telugu Connect.';
-            switchScreen(localStorage.getItem('tc_last_screen')); // Maintain view trace tree
-            document.getElementById('user-details-modal').style.display = 'flex';
-        };
+    <button id="match-chat-now-btn" class="bg-gradient-to-r from-pink-500 to-orange-400 text-white font-bold py-3.5 px-10 rounded-full w-full max-w-xs mb-3 shadow-xl active:scale-95 transition transform">
+      Chat Now 💬
+    </button>
+    <button id="match-keep-swiping-btn" class="text-gray-300 text-sm font-medium active:scale-95 transition p-2">
+      Keep Swiping
+    </button>
+  </div>
 
-        window.closeProfileModal = () => { document.getElementById('user-details-modal').style.display = 'none'; };
-        window.viewTargetProfileFromChat = () => { if(window.matchedProfileData) window.openProfileModal(window.matchedProfileData); };
-        window.viewFeedProfileDirectly = (index) => { const profile = window.feedProfiles[index]; if(profile) window.openProfileModal(profile); };
+  <!-- Modal: User Profile Inspection -->
+  <div id="user-details-modal" class="fixed inset-0 bg-black/80 z-[100] hidden flex-col justify-center items-center p-4 backdrop-blur-md">
+    <div class="bg-white dark:bg-gray-800 w-full max-w-sm rounded-3xl overflow-hidden shadow-2xl relative border border-gray-100 dark:border-gray-700 max-h-[90dvh] overflow-y-auto">
+      <button id="modal-close-btn" class="absolute top-4 right-4 bg-black/60 text-white w-9 h-9 rounded-full flex items-center justify-center font-bold text-base z-50 transition active:scale-90 hover:bg-black/80">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+      
+      <div id="modal-user-pic" class="w-full h-72 bg-cover bg-center relative"></div>
+      
+      <div class="p-6 space-y-3.5">
+        <div>
+          <div class="flex items-center justify-between gap-2">
+            <h2 id="modal-user-name-age" class="text-2xl font-black text-gray-800 dark:text-white"></h2>
+            <span id="modal-user-looking" class="hidden bg-pink-100 dark:bg-pink-950/60 text-pink-600 dark:text-pink-300 text-[11px] font-bold px-2.5 py-1 rounded-full"></span>
+          </div>
+          <p id="modal-user-username" class="text-pink-500 font-bold text-sm mt-0.5"></p>
+          <p id="modal-user-status" class="text-xs text-gray-500 dark:text-gray-400 font-medium mt-1"></p>
+        </div>
 
-        // AUTH DRIVERS
-        window.handleGoogleLogin = async () => { 
-            try { 
-                document.getElementById('loading-status-text').innerText = "Opening Google Portal...";
-                switchScreen('loading-screen'); await signInWithPopup(window.auth, window.provider); 
-            } catch (e) { switchScreen('login-screen'); window.showToast("Google Auth Failed", "error"); } 
-        };
-        
-        window.handleEmailLogin = async () => {
-            const e = document.getElementById('auth-email').value.trim(); const p = document.getElementById('auth-password').value;
-            if(!e || !p) return window.showToast("Enter email & password", "error");
-            try { 
-                document.getElementById('loading-status-text').innerText = "Verifying Credentials...";
-                switchScreen('loading-screen'); await signInWithEmailAndPassword(window.auth, e, p); 
-            } catch(err) { switchScreen('login-screen'); alert("❌ LOGIN ERROR: " + err.message); }
-        };
-        
-        window.handleEmailSignUp = async () => {
-            const e = document.getElementById('auth-email').value.trim(); const p = document.getElementById('auth-password').value;
-            if(!e || p.length < 6) return window.showToast("Password 6+ characters", "error");
-            try { await createUserWithEmailAndPassword(window.auth, e, p); } catch(err) { alert("❌ SIGNUP ERROR: " + err.message); }
-        };
+        <div class="flex items-center gap-2 text-gray-600 dark:text-gray-300 text-sm font-medium">
+          <i class="fa-solid fa-location-dot text-pink-500"></i>
+          <span id="modal-user-city"></span>
+        </div>
 
-        window.logoutApp = async () => { 
-            if(window.currentUserData) { try { await setDoc(doc(window.db, "Users", window.currentUserData.uid), { online: false }, { merge: true }); } catch(e) {} }
-            await signOut(window.auth); window.showToast("Logged out!"); switchScreen('login-screen'); 
-        };
+        <div>
+          <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Interests</h4>
+          <div id="modal-user-interests" class="flex flex-wrap gap-1.5"></div>
+        </div>
 
-        window.deleteAccount = async () => {
-            const otp = Math.floor(1000 + Math.random() * 9000); 
-            const confirmCode = prompt(`⚠️ Permanent account deletion!\nType OTP to confirm: ${otp}`);
-            if (confirmCode === String(otp)) {
-                try {
-                    await deleteDoc(doc(window.db, "Users", window.currentUserData.uid));
-                    const user = window.auth.currentUser;
-                    if (user) await deleteUser(user).catch(() => signOut(window.auth));
-                    window.showToast("Account deleted.");
-                } catch (e) { alert("Deletion failed: " + e.message); }
-            }
-        };
+        <div class="border-t border-gray-100 dark:border-gray-700 pt-3">
+          <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Bio</h4>
+          <p id="modal-user-bio" class="text-xs md:text-sm text-gray-600 dark:text-gray-300 leading-relaxed bg-gray-50 dark:bg-gray-700/50 p-3 rounded-xl italic"></p>
+        </div>
+      </div>
+    </div>
+  </div>
 
-        // PIPELINE CONTEXT LOADER MONITOR
-        onAuthStateChanged(window.auth, async (user) => {
-            isAuthResolved = true; 
-            try {
-                if (user) {
-                    const statusText = document.getElementById('loading-status-text');
-                    if(statusText) statusText.innerText = "Your profile is going to be ready, please wait for few seconds...";
+  <!-- Modal: Full Screen Image Lightbox -->
+  <div id="image-lightbox-modal" class="fixed inset-0 bg-black/95 z-[150] hidden flex-col justify-center items-center p-4 backdrop-blur-md cursor-pointer">
+    <button id="lightbox-close-btn" class="absolute top-5 right-5 bg-white/20 text-white w-10 h-10 rounded-full flex items-center justify-center font-bold text-lg active:scale-90 transition">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <img id="lightbox-img" src="" alt="Enlarged photo" class="max-w-full max-h-[85dvh] object-contain rounded-xl shadow-2xl">
+  </div>
 
-                    const userSnap = await getDoc(doc(window.db, "Users", user.uid));
-                    
-                    if(!userSnap.exists() || !userSnap.data().age) {
-                        window.currentUserData = { uid: user.uid, name: user.displayName||"", email: user.email||"", profilePicUrl: user.photoURL||"" };
-                        switchScreen('profile-setup-screen');
-                        document.getElementById('setup-name').value = window.currentUserData.name;
-                        if(window.currentUserData.profilePicUrl) document.getElementById('setup-pic-preview').style.backgroundImage = `url('${window.currentUserData.profilePicUrl}')`;
-                        return;
-                    }
+  <!-- Modal: Message Action Bottom Sheet (Replaces confirm/prompt) -->
+  <div id="msg-action-sheet" class="fixed inset-0 bg-black/50 z-[130] hidden flex-col justify-end backdrop-blur-xs">
+    <div class="sheet-animate bg-white dark:bg-gray-800 rounded-t-3xl p-5 safe-bottom shadow-2xl border-t border-gray-200 dark:border-gray-700 max-w-md mx-auto w-full">
+      <div class="w-10 h-1 bg-gray-300 dark:bg-gray-600 rounded-full mx-auto mb-4"></div>
+      
+      <!-- Quick Emoji Reactions -->
+      <div id="msg-action-reactions" class="flex justify-around items-center bg-gray-50 dark:bg-gray-700/60 rounded-2xl p-1.5 mb-4"></div>
 
-                    window.currentUserData = { ...userSnap.data(), uid: user.uid };
+      <!-- Actions -->
+      <div class="space-y-1.5">
+        <button id="msg-action-reply" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-800 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+          <i class="fa-solid fa-reply text-pink-500 w-5"></i>
+          <span>Reply</span>
+        </button>
+        <button id="msg-action-copy" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-800 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+          <i class="fa-regular fa-copy text-blue-500 w-5"></i>
+          <span>Copy Text</span>
+        </button>
+        <button id="msg-action-edit" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-gray-800 dark:text-white hover:bg-gray-100 dark:hover:bg-gray-700 transition">
+          <i class="fa-solid fa-pen text-amber-500 w-5"></i>
+          <span>Edit Message (2m window)</span>
+        </button>
+        <button id="msg-action-delete" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-bold text-red-500 hover:bg-red-50 dark:hover:bg-red-950/30 transition">
+          <i class="fa-solid fa-trash-can w-5"></i>
+          <span>Unsend Message</span>
+        </button>
+      </div>
 
-                    try { await setDoc(doc(window.db, "Users", user.uid), { online: true, lastActive: serverTimestamp() }, { merge: true }); } catch(e){}
-                    try {
-                        const blockSnap = await getDocs(query(collection(window.db, "Blocks"), where("blocker", "==", user.uid)));
-                        window.blockedUidList = []; blockSnap.forEach(d => window.blockedUidList.push(d.data().blocked));
-                    } catch(e){ window.blockedUidList = []; }
-                    try {
-                        const swipeSnap = await getDocs(query(collection(window.db, "Likes"), where("from", "==", user.uid)));
-                        window.swipedUidList = []; swipeSnap.forEach(d => window.swipedUidList.push(d.data().to));
-                    } catch(e){ window.swipedUidList = []; }
+      <button id="msg-action-close" class="w-full mt-3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold py-3 rounded-xl text-sm active:scale-95 transition">
+        Cancel
+      </button>
+    </div>
+  </div>
 
-                    window.showToast("Welcome back, " + window.currentUserData.name + "!");
-                    
-                    const lastSavedScreen = localStorage.getItem('tc_last_screen');
-                    if(lastSavedScreen && lastSavedScreen !== 'loading-screen' && lastSavedScreen !== 'login-screen') {
-                        switchScreen(lastSavedScreen);
-                        if(lastSavedScreen === 'chat-list-screen') window.openChatList();
-                    } else {
-                        switchScreen('home-screen');
-                    }
-                    
-                    window.fetchDiscoverFeed(); setupSwipeListeners();
-                } else { switchScreen('login-screen'); }
-            } catch (error) { alert("🚨 FAULT DETECTED: " + error.message); switchScreen('login-screen'); }
-        });
+  <!-- Modal: Forgot Password -->
+  <div id="forgot-password-modal" class="fixed inset-0 bg-black/75 z-[125] hidden flex-col justify-center items-center p-4 backdrop-blur-sm">
+    <div class="bg-white dark:bg-gray-800 w-full max-w-sm rounded-3xl p-6 shadow-2xl border border-gray-100 dark:border-gray-700">
+      <div class="flex justify-between items-center mb-3">
+        <h3 class="text-lg font-black text-gray-800 dark:text-white flex items-center gap-2">
+          <i class="fa-solid fa-key text-pink-500"></i> Reset Password
+        </h3>
+        <button type="button" id="reset-close-btn" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg p-1">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
 
-        window.handleInstantPhotoPreview = (event, source) => {
-            const file = event.target.files[0]; if(!file) return;
-            const reader = new FileReader();
-            reader.onload = (e) => {
-                const img = new Image();
-                img.onload = () => {
-                    const canvas = document.createElement('canvas');
-                    const MAX_WIDTH = 350; const MAX_HEIGHT = 350;
-                    let width = img.width; let height = img.height;
-                    if (width > height) { if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; } } 
-                    else { if (height > MAX_HEIGHT) { width *= MAX_HEIGHT / height; height = MAX_HEIGHT; } }
-                    canvas.width = width; canvas.height = height;
-                    const ctx = canvas.getContext('2d'); ctx.drawImage(img, 0, 0, width, height);
-                    const compressedBase64 = canvas.toDataURL('image/jpeg', 0.65);
-                    const id = source === 'edit' ? 'edit-pic-preview' : 'setup-pic-preview';
-                    document.getElementById(id).style.backgroundImage = `url('${compressedBase64}')`;
-                    window.pendingBase64Photo = compressedBase64; window.showToast("Photo processed!", "success");
-                };
-                img.src = e.target.result;
-            };
-            reader.readAsDataURL(file);
-        };
+      <p class="text-xs text-gray-500 dark:text-gray-400 mb-4 leading-relaxed">
+        Enter your registered email address and we'll send you a link to reset your password.
+      </p>
 
-        window.saveProfileSetup = async () => {
-            const btn = document.getElementById('setup-btn'); btn.innerText = "Creating Profile..."; btn.disabled = true;
-            try {
-                const name = document.getElementById('setup-name').value.trim();
-                const username = document.getElementById('setup-username').value.trim().toLowerCase();
-                const age = parseInt(document.getElementById('setup-age').value);
-                const gender = document.getElementById('setup-gender').value;
-                const city = document.getElementById('setup-city').value.trim();
-                if (!name || !username || !age || !gender || !city) throw new Error("All fields are required!");
-                const finalPicUrl = window.pendingBase64Photo || window.currentUserData.profilePicUrl || 'https://via.placeholder.com/150';
-                const payload = { uid: window.currentUserData.uid, name, username, age, gender, city, profilePicUrl: finalPicUrl, bio: "Hey there!", online: true };
-                await setDoc(doc(window.db, "Users", window.currentUserData.uid), payload, { merge: true });
-                window.currentUserData = payload; window.pendingBase64Photo = null;
-                switchScreen('home-screen'); window.fetchDiscoverFeed(); setupSwipeListeners();
-            } catch (e) { alert("❌ SAVE FAILED: " + e.message); }
-            btn.innerText = "Save & Enter"; btn.disabled = false;
-        };
+      <input type="email" id="reset-email-input" autocomplete="email" placeholder="Email Address" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-700 dark:text-white rounded-xl p-3.5 text-sm outline-none focus:border-pink-500 transition mb-4">
 
-        window.openSettings = () => {
-            document.getElementById('edit-name').value = window.currentUserData.name || '';
-            document.getElementById('edit-city').value = window.currentUserData.city || '';
-            document.getElementById('edit-bio').value = window.currentUserData.bio || '';
-            document.getElementById('edit-pic-preview').style.backgroundImage = `url('${window.currentUserData.profilePicUrl}')`;
-            window.pendingBase64Photo = null; window.loadBlockedUsers(); switchScreen('settings-screen');
-        };
+      <div class="flex gap-2">
+        <button type="button" id="reset-cancel-btn" class="w-1/3 bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold py-3 rounded-xl text-sm active:scale-95 transition">
+          Cancel
+        </button>
+        <button type="button" id="reset-send-btn" class="w-2/3 bg-gradient-to-r from-pink-500 to-orange-400 text-white font-bold py-3 rounded-xl text-sm shadow-lg active:scale-95 transition">
+          Send Reset Link
+        </button>
+      </div>
+    </div>
+  </div>
 
-        window.saveEditedProfile = async () => {
-            const btn = document.getElementById('update-profile-btn'); btn.innerText = "Updating..."; btn.disabled = true;
-            try {
-                const name = document.getElementById('edit-name').value.trim();
-                const city = document.getElementById('edit-city').value.trim();
-                const bio = document.getElementById('edit-bio').value.trim();
-                if(!name || !city) throw new Error("Name and City required!");
-                const finalPicUrl = window.pendingBase64Photo || window.currentUserData.profilePicUrl || 'https://via.placeholder.com/150';
-                const updates = { name, city, bio, profilePicUrl: finalPicUrl };
-                await setDoc(doc(window.db, "Users", window.currentUserData.uid), updates, { merge: true });
-                window.currentUserData = { ...window.currentUserData, ...updates };
-                window.pendingBase64Photo = null; window.showToast("Profile Updated!"); switchScreen('home-screen');
-            } catch (e) { alert("❌ UPDATE FAULT: " + e.message); }
-            finally { btn.innerText = "Update Profile"; btn.disabled = false; }
-        };
-
-        window.loadBlockedUsers = async () => {
-            const container = document.getElementById('blocked-users-list');
-            if (window.blockedUidList.length === 0) { container.innerHTML = `<p class="text-sm text-gray-400">No blocks.</p>`; return; }
-            container.innerHTML = "";
-            for (let targetUid of window.blockedUidList) {
-                const targetSnap = await getDoc(doc(window.db, "Users", targetUid));
-                if (targetSnap.exists()) {
-                    const data = targetSnap.data(); const item = document.createElement('div');
-                    item.className = "flex justify-between items-center bg-gray-100 dark:bg-gray-800 p-3 rounded-xl";
-                    item.innerHTML = `<div class="flex items-center gap-3"><div class="w-10 h-10 rounded-full bg-cover bg-center shadow" style="background-image: url('${data.profilePicUrl}')"></div><span class="font-bold text-gray-800 dark:text-white">${data.name}</span></div><button onclick="unblockUser('${targetUid}')" class="text-xs bg-red-100 text-red-600 px-3 py-2 rounded-lg font-bold">Unblock</button>`;
-                    container.appendChild(item);
-                }
-            }
-        };
-
-        window.unblockUser = async (targetUid) => {
-            try {
-                await deleteDoc(doc(window.db, "Blocks", `${window.currentUserData.uid}_${targetUid}`));
-                window.blockedUidList = window.blockedUidList.filter(id => id !== targetUid);
-                window.showToast("User unblocked!"); window.loadBlockedUsers(); window.fetchDiscoverFeed();
-            } catch (e) { window.showToast("Failed"); }
-        };
-
-        window.fetchDiscoverFeed = async () => {
-            try {
-                const targetGender = window.currentUserData.gender === "Male" ? "Female" : "Male";
-                const q = query(collection(window.db, "Users"), where("gender", "==", targetGender));
-                const snap = await getDocs(q); window.feedProfiles = [];
-                snap.forEach(doc => { 
-                    if (doc.id !== window.currentUserData.uid && !window.blockedUidList.includes(doc.id) && !window.swipedUidList.includes(doc.id)) { window.feedProfiles.push(doc.data()); }
-                });
-                window.currentFeedIndex = 0; window.renderCurrentProfile();
-            } catch (err) { console.error(err); }
-        };
-
-        // SWIPE SLIDE CARD INTERFACE WITH INSPECTION TRIGGER (Idea 7)
-        window.renderCurrentProfile = () => {
-            const card = document.getElementById('profile-card'); if(!card) return;
-            card.style.transform = `translateX(0px) rotate(0deg)`; card.style.opacity = 1;
-            if (window.feedProfiles.length === 0 || window.currentFeedIndex >= window.feedProfiles.length) {
-                card.innerHTML = `<div class="p-10 text-center flex flex-col justify-center items-center h-[450px]"><h3 class="text-xl font-bold dark:text-white">No Profiles Left! 🌍</h3></div>`;
-                document.getElementById('action-buttons-layer').style.display = 'none'; return;
-            }
-            const p = window.feedProfiles[window.currentFeedIndex];
-            card.innerHTML = `
-                <div onclick="viewFeedProfileDirectly(${window.currentFeedIndex})" class="cursor-pointer select-none">
-                    <div id="card-image-bg" class="h-[450px] bg-cover bg-center flex items-center justify-center text-gray-500 bg-gray-200 relative" style="background-image: url('${p.profilePicUrl}')">
-                        <div id="stamp-like" class="absolute top-12 left-6 border-4 border-green-500 text-green-500 font-extrabold text-4xl px-3 py-1 rounded-xl transform -rotate-12 opacity-0 z-50 pointer-events-none tracking-widest bg-white/20">LIKE</div>
-                        <div id="stamp-nope" class="absolute top-12 right-6 border-4 border-red-500 text-red-500 font-extrabold text-4xl px-3 py-1 rounded-xl transform rotate-12 opacity-0 z-50 pointer-events-none tracking-widest bg-white/20">NOPE</div>
-                    </div>
-                    <div class="p-6 absolute bottom-0 w-full bg-gradient-to-t from-black via-black/80 to-transparent pt-20 pointer-events-none">
-                        <h2 id="card-name-age" class="text-3xl font-black text-white drop-shadow-md">${p.name}, ${p.age}</h2>
-                        <p id="card-city" class="text-gray-200 font-medium drop-shadow-md"><i class="fa-solid fa-location-dot text-pink-500 mr-1"></i>${p.city}</p>
-                    </div>
-                </div>`;
-            document.getElementById('action-buttons-layer').style.display = 'flex';
-        };
-
-        function setupSwipeListeners() {
-            const card = document.getElementById('profile-card'); if(!card) return;
-            let startX = 0, currentX = 0, isDragging = false;
-            card.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; isDragging = true; card.style.transition = 'none'; });
-            card.addEventListener('touchmove', (e) => {
-                if(!isDragging) return; currentX = e.touches[0].clientX; const deltaX = currentX - startX;
-                card.style.transform = `translateX(${deltaX}px) rotate(${deltaX * 0.03}deg)`; card.style.opacity = Math.max(1 - Math.abs(deltaX)/500, 0.5); 
-                let stampLike = document.getElementById('stamp-like'); let stampNope = document.getElementById('stamp-nope');
-                if(stampLike && stampNope) {
-                    if(deltaX > 0) { stampLike.style.opacity = Math.min(deltaX / 100, 1); stampNope.style.opacity = 0; } 
-                    else { stampNope.style.opacity = Math.min(Math.abs(deltaX) / 100, 1); stampLike.style.opacity = 0; }
-                }
-            });
-            card.addEventListener('touchend', (e) => {
-                if(!isDragging) return; isDragging = false;
-                const deltaX = currentX - startX; card.style.transition = 'transform 0.3s ease, opacity 0.3s ease';
-                if(deltaX > 100) { card.style.transform = `translateX(1000px) rotate(30deg)`; card.style.opacity = 0; setTimeout(() => window.handleAction('like'), 300); } 
-                else if (deltaX < -100) { card.style.transform = `translateX(-1000px) rotate(-30deg)`; card.style.opacity = 0; setTimeout(() => window.handleAction('pass'), 300); } 
-                else {
-                    card.style.transform = `translateX(0px) rotate(0deg)`; card.style.opacity = 1;
-                    if(document.getElementById('stamp-like')) document.getElementById('stamp-like').style.opacity = 0;
-                    if(document.getElementById('stamp-nope')) document.getElementById('stamp-nope').style.opacity = 0;
-                }
-            });
-        }
-
-        window.handleAction = async (actionType) => {
-            const target = window.feedProfiles[window.currentFeedIndex];
-            const card = document.getElementById('profile-card');
-            if (card && (card.style.transform === 'translateX(0px) rotate(0deg)' || card.style.transform === '')) {
-                card.style.transition = 'transform 0.3s ease, opacity 0.3s ease'; card.style.opacity = 0;
-                if(actionType === 'like') card.style.transform = `translateX(1000px) rotate(30deg)`; else card.style.transform = `translateX(-1000px) rotate(-30deg)`;
-            }
-            const myUid = window.currentUserData.uid; const targetUid = target.uid;
-            window.swipedUidList.push(targetUid); 
-            await setDoc(doc(window.db, "Likes", `${myUid}_${targetUid}`), { from: myUid, to: targetUid, type: actionType });
-
-            if (actionType === 'like') {
-                const revSnap = await getDoc(doc(window.db, "Likes", `${targetUid}_${myUid}`));
-                if (revSnap.exists() && revSnap.data().type === 'like') {
-                    const matchId = myUid < targetUid ? `${myUid}_${targetUid}` : `${targetUid}_${myUid}`;
-                    await setDoc(doc(window.db, "Matches", matchId), { users: [myUid, targetUid], timestamp: Date.now() });
-                    window.matchedProfileData = target;
-                    document.getElementById('match-my-pic').style.backgroundImage = `url('${window.currentUserData.profilePicUrl}')`;
-                    document.getElementById('match-their-pic').style.backgroundImage = `url('${target.profilePicUrl}')`;
-                    setTimeout(() => { const overlay = document.getElementById('match-overlay'); if(overlay) overlay.style.display = 'flex'; }, 300);
-                }
-            }
-            setTimeout(() => { window.currentFeedIndex++; window.renderCurrentProfile(); }, 300);
-        };
-
-        window.closeMatchOverlay = () => { const overlay = document.getElementById('match-overlay'); if(overlay) overlay.style.display = 'none'; };
-
-        window.openChatList = async () => {
-            switchScreen('chat-list-screen');
-            const container = document.getElementById('chat-list-container');
-            container.innerHTML = `<div class="p-10 text-center text-gray-400 text-sm">Loading chats...</div>`;
-            window.chatListUnsubscribers.forEach(unsub => unsub()); window.chatListUnsubscribers = [];
-            try {
-                const myUid = window.currentUserData.uid;
-                const snap = await getDocs(query(collection(window.db, "Matches"), where("users", "array-contains", myUid)));
-                if(snap.empty) { container.innerHTML = `<div class="p-10 text-center text-gray-400 text-sm">No matches yet. Keep swiping! ⚡</div>`; return; }
-                container.innerHTML = ""; 
-                
-                snap.forEach(async (matchDoc) => {
-                    const uids = matchDoc.data().users; const targetUid = uids.find(id => id !== myUid);
-                    if(window.blockedUidList.includes(targetUid)) return;
-                    
-                    const targetSnap = await getDoc(doc(window.db, "Users", targetUid));
-                    if(targetSnap.exists()) {
-                        const targetData = targetSnap.data();
-                        const chatId = myUid < targetUid ? `${myUid}_${targetUid}` : `${targetUid}_${myUid}`;
-                        const item = document.createElement('div');
-                        item.className = "flex items-center gap-4 p-4 hover:bg-gray-50 dark:hover:bg-gray-800 cursor-pointer border-b border-gray-100 dark:border-gray-800 transition-colors";
-                        item.onclick = () => window.launchDirectChat(targetData);
-                        item.innerHTML = `
-                            <div class="w-14 h-14 rounded-full bg-gray-200 bg-cover bg-center relative shadow-sm" style="background-image: url('${targetData.profilePicUrl}')">
-                                ${targetData.online ? '<div class="absolute bottom-0 right-0 w-3 h-3 bg-green-500 rounded-full border-2 border-white dark:border-gray-900"></div>' : ''}
-                            </div>
-                            <div class="flex-1">
-                                <h3 class="font-bold text-gray-800 dark:text-white text-lg">${targetData.name}</h3>
-                                <p class="text-sm text-gray-400 dark:text-gray-500 truncate">Tap to open chat</p>
-                            </div>
-                            <div class="flex flex-col items-end gap-1">
-                                <span id="badge-${chatId}" class="hidden bg-green-500 text-white text-xs font-bold px-2 py-0.5 rounded-full shadow-sm"></span>
-                            </div>`;
-                        container.appendChild(item);
-
-                        const unsub = onSnapshot(query(collection(window.db, "Chats", chatId, "Messages"), where("senderId", "==", targetUid), where("status", "==", "sent")), (unreadSnap) => {
-                            const unreadCount = unreadSnap.size; const badgeElem = document.getElementById(`badge-${chatId}`);
-                            if(badgeElem) {
-                                if(unreadCount > 0) { badgeElem.innerText = unreadCount; badgeElem.classList.remove('hidden'); } 
-                                else { badgeElem.classList.add('hidden'); }
-                            }
-                        });
-                        window.chatListUnsubscribers.push(unsub);
-                    }
-                });
-            } catch(e) { container.innerHTML = `<div class="p-10 text-center text-red-400 text-sm">Error loading.</div>`; }
-        };
-       window.launchDirectChat = (targetProfile) => { window.matchedProfileData = targetProfile; window.goToChatFromMatch(); };
-
-        function renderChatHeaderStatus(isTyping) {
-            const el = document.getElementById('chat-header-status'); if(!el) return;
-            if(isTyping) { el.innerText = "... is typing"; el.className = "text-xs text-pink-300 font-bold italic animate-pulse h-4"; } 
-            else {
-                el.innerText = targetUserOnlineStatus ? 'Online' : 'Offline';
-                el.className = targetUserOnlineStatus ? 'text-xs text-green-400 font-bold h-4' : 'text-xs text-gray-300 font-medium h-4';
-            }
-        }
-
-        window.goToChatFromMatch = () => {
-            window.closeMatchOverlay();
-            if(window.matchedProfileData) {
-                const targetUid = window.matchedProfileData.uid;
-                document.getElementById('chat-header-name').innerText = window.matchedProfileData.name;
-                document.getElementById('chat-header-pic').style.backgroundImage = `url('${window.matchedProfileData.profilePicUrl}')`;
-                const u1 = window.currentUserData.uid; window.activeChatId = u1 < targetUid ? `${u1}_${targetUid}` : `${targetUid}_${u1}`;
-                
-                targetUserOnlineStatus = window.matchedProfileData.online || false; renderChatHeaderStatus(false);
-
-                window.unsubscribeStatusListener = onSnapshot(doc(window.db, "Users", targetUid), (docSnap) => {
-                    if(docSnap.exists()){ targetUserOnlineStatus = docSnap.data().online; renderChatHeaderStatus(false); }
-                });
-                window.unsubscribeTypingListener = onSnapshot(doc(window.db, "Chats", window.activeChatId), (docSnap) => {
-                    if(docSnap.exists()) { const isTyping = docSnap.data()[`typing_${targetUid}`]; renderChatHeaderStatus(isTyping); }
-                });
-                window.listenToMessages();
-            }
-            switchScreen('chat-screen');
-        };
-
-        // MESSAGES LISTENER WITH LONG PRESS EDIT MECHANISM (Idea 8 & 9)
-        window.listenToMessages = () => {
-            const q = query(collection(window.db, "Chats", window.activeChatId, "Messages"), orderBy("timestamp", "asc"));
-            window.unsubscribeChatListener = onSnapshot(q, (snapshot) => {
-                const container = document.getElementById('chat-messages-container');
-                container.innerHTML = `<div class="text-center text-gray-600 dark:text-gray-300 bg-yellow-100/90 dark:bg-yellow-900/40 mx-auto px-4 py-2 rounded-lg text-xs mt-3 shadow-sm font-medium"><i class="fa-solid fa-lock mr-1"></i> Messages are end-to-end encrypted</div>`; 
-
-                snapshot.forEach((docSnap) => {
-                    const data = docSnap.data(); const isMe = data.senderId === window.currentUserData.uid;
-                    const msgId = docSnap.id;
-                    let timeString = ""; if(data.timestamp) { timeString = data.timestamp.toDate().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'}); }
-                    if(!isMe && data.status !== 'read') { updateDoc(docSnap.ref, { status: 'read' }); }
-                    
-                    let ticks = '<span class="text-gray-400 text-[10px]">✓</span>';
-                    if (data.status === 'read') { ticks = '<span class="text-blue-500 text-xs font-bold shadow-sm">✓✓</span>'; } 
-                    else if (data.status === 'sent') { ticks = '<span class="text-gray-500 text-xs font-bold">✓✓</span>'; }
-                    
-                    const msgBubble = document.createElement('div');
-                    msgBubble.id = `msg-${msgId}`;
-                    
-                    if (isMe) {
-                        // Hook long press parameters safely for self items
-                        msgBubble.addEventListener('contextmenu', (e) => {
-                            e.preventDefault(); window.triggerMessageEdit(msgId, data.text, data.rawTimestamp || Date.now());
-                        });
-                        let touchTimer;
-                        msgBubble.addEventListener('touchstart', () => {
-                            touchTimer = setTimeout(() => window.triggerMessageEdit(msgId, data.text, data.rawTimestamp || Date.now()), 800);
-                        });
-                        msgBubble.addEventListener('touchstart', () => clearTimeout(touchTimer));
-
-                        msgBubble.className = "bg-[#dcf8c6] dark:bg-[#005c4b] p-2 px-3 rounded-xl rounded-tr-none self-end max-w-[85%] shadow-sm text-sm transition-colors relative cursor-pointer select-none active:bg-green-200 dark:active:bg-green-800";
-                        msgBubble.innerHTML = `<span class="text-gray-800 dark:text-white leading-relaxed break-words">${data.text}</span>
-                            <span class="text-[10px] text-gray-500 dark:text-gray-300 ml-3 float-right mt-3 font-semibold">${timeString} ${data.edited ? '<span class="italic text-gray-400 dark:text-gray-300 text-[9px] mr-0.5">(edited)</span>' : ''} <span class="ml-1">${ticks}</span></span>`;
-                    } else {
-                        msgBubble.className = "bg-white dark:bg-[#202c33] p-2 px-3 rounded-xl rounded-tl-none self-start max-w-[85%] shadow-sm text-sm transition-colors select-none";
-                        msgBubble.innerHTML = `<span class="text-gray-800 dark:text-white leading-relaxed break-words">${data.text}</span>
-                            <span class="text-[10px] text-gray-400 dark:text-gray-400 ml-3 float-right mt-3 font-semibold">${timeString} ${data.edited ? '<span class="italic text-[9px]">(edited)</span>' : ''}</span>`;
-                    }
-                    container.appendChild(msgBubble);
-                });
-                setTimeout(() => { container.scrollTop = container.scrollHeight; }, 100);
-            });
-        };
-
-        // MESSAGE EDITOR RUNTIME LOCK ENGINE (Idea 8 & 9)
-        window.triggerMessageEdit = async (msgId, currentText, msgTime) => {
-            const timeDifference = (Date.now() - msgTime) / 60000;
-            if(timeDifference > 2) { window.showToast("Messages can only be edited within 2 minutes!", "error"); return; }
-            
-            const newText = prompt("📝 Edit your message:", currentText);
-            if(newText !== null && newText.trim() !== "" && newText.trim() !== currentText) {
-                const processedText = filterBadWords(newText.trim());
-                if(hasBadWords(newText)) { alert("⚠️ WARNING SYSTEM:\nDon't use bad words, be respectful with everyone!"); }
-                try {
-                    await updateDoc(doc(window.db, "Chats", window.activeChatId, "Messages", msgId), { text: processedText, edited: true });
-                    window.showToast("Message edited!");
-                } catch(e) { window.showToast("Failed to edit", "error"); }
-            }
-        };
-
-        window.handleTyping = async () => {
-            if(!window.activeChatId) return;
-            await setDoc(doc(window.db, "Chats", window.activeChatId), { [`typing_${window.currentUserData.uid}`]: true }, { merge: true });
-            clearTimeout(typingTimeout);
-            typingTimeout = setTimeout(async () => { await setDoc(doc(window.db, "Chats", window.activeChatId), { [`typing_${window.currentUserData.uid}`]: false }, { merge: true }); }, 1500);
-        };
-
-        // ENHANCED OUTBOUND TRANSMISSION ENGINE WITH WARNING COMPLIANCE (Idea 9)
-        window.sendLiveMessage = async () => {
-            const input = document.getElementById('msg-input'); const text = input.value.trim();
-            if(!text || !window.activeChatId) return;
-            
-            const processedText = filterBadWords(text);
-            if(hasBadWords(text)) { alert("⚠️ WARNING SYSTEM:\nDon't use bad words, be respectful with everyone!"); }
-            try {
-                const now = Date.now();
-                await addDoc(collection(window.db, "Chats", window.activeChatId, "Messages"), { 
-                    senderId: window.currentUserData.uid, 
-                    text: processedText, 
-                    timestamp: serverTimestamp(), 
-                    rawTimestamp: now,
-                    status: 'sent',
-                    edited: false
-                });
-                input.value = ""; await setDoc(doc(window.db, "Chats", window.activeChatId), { [`typing_${window.currentUserData.uid}`]: false }, { merge: true });
-            } catch (err) { window.showToast("Failed to send"); }
-        };
-
-        window.blockUser = async () => {
-            if(confirm("Block this user permanently?")) {
-                try {
-                    const myUid = window.currentUserData.uid; const targetUid = window.matchedProfileData.uid;
-                    await setDoc(doc(window.db, "Blocks", `${myUid}_${targetUid}`), { blocker: myUid, blocked: targetUid, timestamp: Date.now() });
-                    window.blockedUidList.push(targetUid); window.showToast("User blocked!", "error");
-                    window.exitChat(); window.fetchDiscoverFeed(); 
-                } catch (e) { window.showToast("Block failed"); }
-            }
-        };
-
-        window.exitChat = () => { 
-            if(window.unsubscribeChatListener) window.unsubscribeChatListener(); 
-            if(window.unsubscribeStatusListener) window.unsubscribeStatusListener();
-            if(window.unsubscribeTypingListener) window.unsubscribeTypingListener();
-            window.openChatList(); 
-        };
-    </script>
+  <!-- Main JavaScript App Entrypoint -->
+  <script type="module" src="src/app.js"></script>
 </body>
 </html>
-                
-    

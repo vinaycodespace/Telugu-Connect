@@ -1,0 +1,130 @@
+/* =========================================================
+   Telugu Connect - Modern Styling & Animations (v2)
+   ========================================================= */
+
+:root {
+  --primary-pink: #ec4899;
+  --primary-orange: #fb923c;
+  --wa-teal: #128C7E;
+  --wa-dark-teal: #075e54;
+  --wa-bg-light: #efeae2;
+  --wa-bg-dark: #0b141a;
+  --wa-my-bubble-light: #dcf8c6;
+  --wa-my-bubble-dark: #005c4b;
+  --wa-their-bubble-light: #ffffff;
+  --wa-their-bubble-dark: #202c33;
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  overscroll-behavior: contain;
+}
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  height: 100dvh;
+  width: 100vw;
+  overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+input, textarea, select, [contenteditable="true"] {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* Screens */
+.screen {
+  height: 100dvh;
+  width: 100vw;
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  overscroll-behavior: contain;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+/* WhatsApp-like Chat Wallpaper */
+.chat-bg {
+  background-color: var(--wa-bg-light);
+  background-image: radial-gradient(#d3c6b2 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+}
+
+.dark .chat-bg {
+  background-color: var(--wa-bg-dark);
+  background-image: radial-gradient(#1f2c34 0.75px, transparent 0.75px);
+  background-size: 16px 16px;
+}
+
+/* Swipe Card Deck */
+#profile-card {
+  touch-action: none;
+  will-change: transform, opacity;
+  transition: transform 0.25s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.25s ease;
+}
+
+.stamp {
+  pointer-events: none;
+  letter-spacing: 0.15em;
+  font-weight: 900;
+  text-transform: uppercase;
+  transition: opacity 0.15s ease;
+}
+
+/* Audio Recording Pulse */
+@keyframes pulse-red {
+  0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+  70% { transform: scale(1.08); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+  100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+}
+
+.recording-pulse {
+  animation: pulse-red 1.2s infinite;
+}
+
+/* Toast Animation */
+@keyframes toastSlide {
+  from { top: -60px; opacity: 0; transform: translate(-50%, -10px); }
+  to { top: 20px; opacity: 1; transform: translate(-50%, 0); }
+}
+
+.toast-animate {
+  animation: toastSlide 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Bottom Sheet Animation */
+@keyframes sheetSlideUp {
+  from { transform: translateY(100%); opacity: 0.4; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.sheet-animate {
+  animation: sheetSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Safe area padding for Android gesture nav / iOS home bar */
+.safe-bottom {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Custom Scrollbars */
+::-webkit-scrollbar {
+  width: 5px;
+}
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background: rgba(156, 163, 175, 0.4);
+  border-radius: 9999px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(156, 163, 175, 0.7);
+}

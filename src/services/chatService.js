@@ -1,0 +1,306 @@
+// =========================================================
+// Telugu Connect - Realtime Chat & Messaging Service
+// =========================================================
+
+import {
+  db,
+  collection,
+  query,
+  where,
+  orderBy,
+  onSnapshot,
+  doc,
+  getDoc,
+  getDocs,
+  addDoc,
+  updateDoc,
+  deleteDoc,
+  setDoc,
+  serverTimestamp
+} from "../config/firebase.js";
+import { filterProfanity, hasProfanity } from "./safetyService.js";
+import { playMessageSentSound, playMessageReceivedSound } from "../utils/helpers.js";
+import { CHAT_CONFIG } from "../utils/constants.js";
+
+// Active listener registry for leak-free unsubscribe
+const activeSubscriptions = new Map();
+
+export function unsubscribeAllChatListeners() {
+  activeSubscriptions.forEach((unsub) => {
+    if (typeof unsub === 'function') unsub();
+  });
+  activeSubscriptions.clear();
+}
+
+export function registerSubscription(key, unsub) {
+  if (activeSubscriptions.has(key)) {
+    const prev = activeSubscriptions.get(key);
+    if (typeof prev === 'function') prev();
+  }
+  activeSubscriptions.set(key, unsub);
+}
+
+/**
+ * Computes deterministic chatId between two users.
+ */
+export function getChatId(uid1, uid2) {
+  return uid1 < uid2 ? `${uid1}_${uid2}` : `${uid2}_${uid1}`;
+}
+
+/**
+ * Sends a message (text, image, or voice note) with optional quoted reply.
+ */
+export async function sendMessage(
+  chatId,
+  senderId,
+  { text = "", type = "text", mediaUrl = null, mediaDuration = 0, replyTo = null }
+) {
+  if (!chatId || !senderId) throw new Error("Missing chatId or senderId");
+
+  const now = Date.now();
+  const sanitizedText = text ? filterProfanity(text) : "";
+
+  const cleanReply = replyTo
+    ? {
+        id: String(replyTo.id || ''),
+        senderId: String(replyTo.senderId || ''),
+        senderName: String(replyTo.senderName || 'User').substring(0, 60),
+        text: String(replyTo.text || '').substring(0, 120),
+        type: String(replyTo.type || 'text')
+      }
+    : null;
+
+  const payload = {
+    senderId,
+    type,
+    text: sanitizedText,
+    mediaUrl,
+    mediaDuration,
+    replyTo: cleanReply,
+    timestamp: serverTimestamp(),
+    rawTimestamp: now,
+    status: 'sent',
+    edited: false,
+    reactions: {}
+  };
+
+  await addDoc(collection(db, "Chats", chatId, "Messages"), payload);
+  playMessageSentSound();
+
+  // Determine preview text for ChatListView
+  let preview = sanitizedText;
+  if (type === 'image') preview = "📷 Photo";
+  else if (type === 'audio') preview = `🎙️ Voice note (${mediaDuration || 1}s)`;
+
+  await setDoc(
+    doc(db, "Chats", chatId),
+    {
+      [`typing_${senderId}`]: false,
+      lastMessage: (preview || '').substring(0, 180),
+      lastMessageType: type,
+      lastMessageTime: now,
+      lastSenderId: senderId
+    },
+    { merge: true }
+  );
+
+  return { sanitizedText, hadBadWords: hasProfanity(text) };
+}
+
+/**
+ * Edits a previously sent text message if within the 2-minute window.
+ */
+export async function editMessage(chatId, messageId, newText, rawTimestamp) {
+  const elapsed = Date.now() - (rawTimestamp || 0);
+  if (elapsed > CHAT_CONFIG.MESSAGE_EDIT_LIMIT_MS) {
+    throw new Error("Messages can only be edited within 2 minutes of sending.");
+  }
+
+  const cleanText = filterProfanity(newText.trim());
+  await updateDoc(doc(db, "Chats", chatId, "Messages", messageId), {
+    text: cleanText,
+    edited: true
+  });
+
+  return { cleanText, hadBadWords: hasProfanity(newText) };
+}
+
+/**
+ * Unsend / deletes a message sent by the user.
+ */
+export async function deleteMessage(chatId, messageId) {
+  await deleteDoc(doc(db, "Chats", chatId, "Messages", messageId));
+}
+
+/**
+ * Toggles an emoji reaction on a message.
+ */
+export async function toggleEmojiReaction(chatId, messageId, myUid, emoji) {
+  const msgRef = doc(db, "Chats", chatId, "Messages", messageId);
+  const snap = await getDoc(msgRef);
+  if (!snap.exists()) return;
+
+  const currentReactions = snap.data().reactions || {};
+  const updatedReactions = { ...currentReactions };
+
+  if (updatedReactions[myUid] === emoji) {
+    delete updatedReactions[myUid];
+  } else {
+    updatedReactions[myUid] = emoji;
+  }
+
+  await updateDoc(msgRef, { reactions: updatedReactions });
+}
+
+/**
+ * Subscribes to live messages in a chat.
+ */
+export function listenToMessages(chatId, currentUserId, onMessagesUpdate) {
+  const q = query(
+    collection(db, "Chats", chatId, "Messages"),
+    orderBy("timestamp", "asc")
+  );
+
+  let initialLoad = true;
+
+  const unsub = onSnapshot(q, (snapshot) => {
+    const messages = [];
+    let hasIncoming = false;
+
+    snapshot.forEach((docSnap) => {
+      const data = docSnap.data();
+      const isMe = data.senderId === currentUserId;
+
+      if (!isMe && data.status !== 'read') {
+        updateDoc(docSnap.ref, { status: 'read' }).catch(() => {});
+        if (!initialLoad) hasIncoming = true;
+      }
+
+      messages.push({
+        id: docSnap.id,
+        ...data
+      });
+    });
+
+    if (hasIncoming) {
+      playMessageReceivedSound();
+    }
+
+    initialLoad = false;
+    onMessagesUpdate(messages);
+  });
+
+  registerSubscription(`messages_${chatId}`, unsub);
+  return unsub;
+}
+
+/**
+ * Listens to online & lastActive status of a target user.
+ */
+export function listenToUserStatus(targetUid, onStatusChange) {
+  const unsub = onSnapshot(doc(db, "Users", targetUid), (docSnap) => {
+    if (docSnap.exists()) {
+      const data = docSnap.data();
+      onStatusChange({
+        online: !!data.online,
+        lastActive: data.lastActive || null
+      });
+    }
+  });
+
+  registerSubscription(`status_${targetUid}`, unsub);
+  return unsub;
+}
+
+/**
+ * Listens to typing indicator of target user in a specific chat.
+ */
+export function listenToTypingStatus(chatId, targetUid, onTypingChange) {
+  const unsub = onSnapshot(doc(db, "Chats", chatId), (docSnap) => {
+    if (docSnap.exists()) {
+      const isTyping = !!docSnap.data()[`typing_${targetUid}`];
+      onTypingChange(isTyping);
+    } else {
+      onTypingChange(false);
+    }
+  });
+
+  registerSubscription(`typing_${chatId}`, unsub);
+  return unsub;
+}
+
+/**
+ * Updates current user's typing indicator with auto-reset.
+ */
+let typingDebounceTimer = null;
+export async function sendTypingSignal(chatId, myUid) {
+  if (!chatId || !myUid) return;
+  await setDoc(doc(db, "Chats", chatId), { [`typing_${myUid}`]: true }, { merge: true }).catch(() => {});
+
+  clearTimeout(typingDebounceTimer);
+  typingDebounceTimer = setTimeout(async () => {
+    await setDoc(doc(db, "Chats", chatId), { [`typing_${myUid}`]: false }, { merge: true }).catch(() => {});
+  }, 1800);
+}
+
+/**
+ * Fetches all matches for the current user along with last message metadata, sorted by recency.
+ */
+export async function fetchUserMatches(myUid, blockedUids = []) {
+  try {
+    const q = query(collection(db, "Matches"), where("users", "array-contains", myUid));
+    const snap = await getDocs(q);
+    const blockedSet = new Set(blockedUids);
+
+    const matchPromises = snap.docs.map(async (matchDoc) => {
+      const matchData = matchDoc.data();
+      const targetUid = matchData.users.find((id) => id !== myUid);
+
+      if (!targetUid || blockedSet.has(targetUid)) return null;
+
+      const chatId = getChatId(myUid, targetUid);
+      const [targetSnap, chatMetaSnap] = await Promise.all([
+        getDoc(doc(db, "Users", targetUid)),
+        getDoc(doc(db, "Chats", chatId)).catch(() => null)
+      ]);
+
+      if (!targetSnap.exists()) return null;
+
+      const chatMeta = chatMetaSnap && chatMetaSnap.exists() ? chatMetaSnap.data() : {};
+
+      return {
+        matchId: matchDoc.id,
+        targetProfile: { ...targetSnap.data(), uid: targetUid },
+        chatId,
+        lastMessage: chatMeta.lastMessage || null,
+        lastMessageTime: chatMeta.lastMessageTime || matchData.timestamp || 0,
+        lastSenderId: chatMeta.lastSenderId || null
+      };
+    });
+
+    const resolved = (await Promise.all(matchPromises)).filter(Boolean);
+    resolved.sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
+    return resolved;
+  } catch (err) {
+    console.error("Error fetching matches:", err);
+    return [];
+  }
+}
+
+/**
+ * Listens to unread count for a given chat.
+ */
+export function listenToUnreadCount(chatId, myUid, targetUid, onCountChange) {
+  const q = query(
+    collection(db, "Chats", chatId, "Messages"),
+    where("senderId", "==", targetUid),
+    where("status", "==", "sent")
+  );
+
+  const unsub = onSnapshot(q, (snapshot) => {
+    onCountChange(snapshot.size);
+  });
+
+  registerSubscription(`unread_${chatId}`, unsub);
+  return unsub;
+}

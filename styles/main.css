@@ -1,5 +1,5 @@
 /* =========================================================
-   Telugu Connect - Modern Styling & Animations (v2)
+   Telugu Connect - Modern Styling & Animations (v3)
    ========================================================= */
 
 :root {
@@ -7,12 +7,21 @@
   --primary-orange: #fb923c;
   --wa-teal: #128C7E;
   --wa-dark-teal: #075e54;
-  --wa-bg-light: #efeae2;
-  --wa-bg-dark: #0b141a;
-  --wa-my-bubble-light: #dcf8c6;
-  --wa-my-bubble-dark: #005c4b;
-  --wa-their-bubble-light: #ffffff;
-  --wa-their-bubble-dark: #202c33;
+  --chat-sent-bg: linear-gradient(135deg, #d9fdd3 0%, #c8f7c5 100%);
+  --chat-sent-text: #1f2937;
+  --chat-recv-bg: #ffffff;
+  --chat-recv-text: #1f2937;
+  --chat-accent: #128C7E;
+  --chat-bubble-radius: 1.1rem;
+  --chat-tick-read: #2563eb;
+}
+
+.dark {
+  --chat-sent-bg: linear-gradient(135deg, #005c4b 0%, #046c59 100%);
+  --chat-sent-text: #ffffff;
+  --chat-recv-bg: #202c33;
+  --chat-recv-text: #f3f4f6;
+  --chat-tick-read: #60a5fa;
 }
 
 * {
@@ -50,17 +59,36 @@ input, textarea, select, [contenteditable="true"] {
   transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
-/* WhatsApp-like Chat Wallpaper */
+/* Themeable Chat Wallpaper & Bubbles */
 .chat-bg {
-  background-color: var(--wa-bg-light);
+  background-color: #efeae2;
   background-image: radial-gradient(#d3c6b2 0.75px, transparent 0.75px);
   background-size: 16px 16px;
+  transition: background 0.3s ease;
 }
 
 .dark .chat-bg {
-  background-color: var(--wa-bg-dark);
+  background-color: #0b141a;
   background-image: radial-gradient(#1f2c34 0.75px, transparent 0.75px);
   background-size: 16px 16px;
+}
+
+.chat-bubble-sent {
+  background: var(--chat-sent-bg);
+  color: var(--chat-sent-text);
+  border-radius: var(--chat-bubble-radius);
+  border-top-right-radius: 0.25rem;
+}
+
+.chat-bubble-recv {
+  background: var(--chat-recv-bg);
+  color: var(--chat-recv-text);
+  border-radius: var(--chat-bubble-radius);
+  border-top-left-radius: 0.25rem;
+}
+
+.chat-tick-read {
+  color: var(--chat-tick-read);
 }
 
 /* Swipe Card Deck */

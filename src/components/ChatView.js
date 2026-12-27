@@ -1,5 +1,5 @@
 // =========================================================
-// Telugu Connect - Modern WhatsApp-Style Chat Component
+// Telugu Connect - Modern Themeable Chat Component
 // =========================================================
 
 import {
@@ -20,24 +20,27 @@ import {
   stopCurrentAudio
 } from "../services/audioService.js";
 import { compressImageFile } from "../services/profileService.js";
+import { getStoredChatTheme } from "./ChatThemeModal.js";
 import {
   escapeHtml,
   sanitizeImageUrl,
   formatMessageTime,
   formatDateDivider,
   formatLastSeen,
+  isUserLiveActive,
   copyToClipboard,
   triggerHaptic,
   showToast
 } from "../utils/helpers.js";
-import { CHAT_CONFIG, TELUGU_ICEBREAKERS } from "../utils/constants.js";
+import { CHAT_CONFIG, TELUGU_ICEBREAKERS, CHAT_THEMES, BUBBLE_ACCENTS } from "../utils/constants.js";
 
 export class ChatView {
-  constructor({ onBack, onOpenProfile, onBlock, onReport }) {
+  constructor({ onBack, onOpenProfile, onBlock, onReport, onOpenTheme }) {
     this.onBack = onBack;
     this.onOpenProfile = onOpenProfile;
     this.onBlock = onBlock;
     this.onReport = onReport;
+    this.onOpenTheme = onOpenTheme;
 
     this.currentUser = null;
     this.targetUser = null;
@@ -46,6 +49,7 @@ export class ChatView {
     this.isTargetOnline = false;
     this.targetLastActive = null;
     this.isTargetTyping = false;
+    this.statusRefreshTimer = null;
 
     this.isRecordingAudio = false;
     this.messagesMap = new Map();
@@ -58,6 +62,7 @@ export class ChatView {
 
   initDOMElements() {
     this.screen = document.getElementById('chat-screen');
+    this.header = document.getElementById('chat-header');
     this.headerPic = document.getElementById('chat-header-pic');
     this.headerName = document.getElementById('chat-header-name');
     this.headerStatus = document.getElementById('chat-header-status');
@@ -104,6 +109,14 @@ export class ChatView {
         if (this.targetUser && this.onOpenProfile) {
           this.onOpenProfile(this.targetUser);
         }
+      };
+    }
+
+    const themeBtn = document.getElementById('chat-theme-btn');
+    if (themeBtn) {
+      themeBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (this.onOpenTheme) this.onOpenTheme(this.chatId);
       };
     }
 
@@ -158,13 +171,58 @@ export class ChatView {
       this.contextCancelBtn.onclick = () => this.clearContextBar();
     }
 
-    // Event delegation on messages container (avoids inline JS & escaping bugs)
     if (this.messagesContainer) {
       this.bindMessageContainerEvents();
     }
 
-    // Action Sheet bindings
     this.bindActionSheetEvents();
+  }
+
+  applyTheme(overrideConfig = null) {
+    if (!this.screen) return;
+    const cfg = overrideConfig || getStoredChatTheme(
+      this.currentUser?.uid,
+      this.chatId,
+      this.currentUser?.chatTheme
+    );
+    const theme = CHAT_THEMES[cfg.themeId] || CHAT_THEMES.sunset;
+    const accent = BUBBLE_ACCENTS.find((a) => a.id === cfg.accentId);
+    const isDark = document.documentElement.classList.contains('dark');
+
+    const sentBg = (accent && accent.bg) ? accent.bg : (isDark ? theme.sentBgDark : theme.sentBg);
+    const sentText = (accent && accent.bg) ? '#ffffff' : (isDark ? theme.sentTextDark : theme.sentText);
+    const recvBg = isDark ? theme.recvBgDark : theme.recvBg;
+    const recvText = isDark ? theme.recvTextDark : theme.recvText;
+    const accentHex = (accent && accent.hex) ? accent.hex : theme.accent;
+    const radius =
+      cfg.bubbleStyle === 'pill' ? '1.4rem' : cfg.bubbleStyle === 'classic' ? '0.5rem' : '1.05rem';
+    const tickReadColor = (sentText === '#ffffff') ? '#7dd3fc' : '#2563eb';
+
+    this.screen.style.setProperty('--chat-sent-bg', sentBg);
+    this.screen.style.setProperty('--chat-sent-text', sentText);
+    this.screen.style.setProperty('--chat-recv-bg', recvBg);
+    this.screen.style.setProperty('--chat-recv-text', recvText);
+    this.screen.style.setProperty('--chat-accent', accentHex);
+    this.screen.style.setProperty('--chat-bubble-radius', radius);
+    this.screen.style.setProperty('--chat-tick-read', tickReadColor);
+
+    if (this.header) {
+      this.header.style.background = isDark ? theme.headerBgDark : theme.headerBg;
+    }
+    if (this.sendBtn) {
+      this.sendBtn.style.background = accentHex;
+    }
+    if (this.messagesContainer) {
+      if (cfg.customWallpaper) {
+        const safeBg = sanitizeImageUrl(cfg.customWallpaper);
+        this.messagesContainer.style.background = `linear-gradient(rgba(0,0,0,0.22), rgba(0,0,0,0.22)), url("${safeBg}")`;
+        this.messagesContainer.style.backgroundSize = 'cover';
+        this.messagesContainer.style.backgroundPosition = 'center';
+      } else {
+        this.messagesContainer.style.background = isDark ? theme.wallpaperDark : theme.wallpaperLight;
+        this.messagesContainer.style.backgroundSize = theme.wallpaperSize || '100% 100%';
+      }
+    }
   }
 
   bindMessageContainerEvents() {
@@ -201,14 +259,12 @@ export class ChatView {
     });
 
     this.messagesContainer.addEventListener('click', (e) => {
-      // Check Icebreaker click
       const iceBtn = e.target.closest('[data-icebreaker]');
       if (iceBtn) {
         this.sendQuickIcebreaker(iceBtn.dataset.icebreaker);
         return;
       }
 
-      // Check Menu Dots click
       const menuBtn = e.target.closest('[data-msg-menu]');
       if (menuBtn) {
         e.stopPropagation();
@@ -216,17 +272,13 @@ export class ChatView {
         return;
       }
 
-      // Check Reaction Pill click
       const reactPill = e.target.closest('[data-reaction-emoji]');
       if (reactPill) {
         e.stopPropagation();
-        const msgId = reactPill.dataset.msgId;
-        const emoji = reactPill.dataset.reactionEmoji;
-        this.handleReactionClick(msgId, emoji);
+        this.handleReactionClick(reactPill.dataset.msgId, reactPill.dataset.reactionEmoji);
         return;
       }
 
-      // Check Audio Play button click
       const audioBtn = e.target.closest('[data-audio-msg-id]');
       if (audioBtn) {
         e.stopPropagation();
@@ -237,7 +289,6 @@ export class ChatView {
         return;
       }
 
-      // Check Image Lightbox click
       const imgWrap = e.target.closest('[data-lightbox-msg-id]');
       if (imgWrap) {
         e.stopPropagation();
@@ -379,15 +430,20 @@ export class ChatView {
 
   updateHeaderStatus() {
     if (!this.headerStatus) return;
+    const isLive = isUserLiveActive({
+      online: this.isTargetOnline,
+      lastActive: this.targetLastActive
+    });
+
     if (this.isTargetTyping) {
       this.headerStatus.textContent = '... is typing';
-      this.headerStatus.className = 'text-xs text-pink-300 font-bold italic animate-pulse h-4 truncate';
-    } else if (this.isTargetOnline) {
-      this.headerStatus.textContent = 'Online';
-      this.headerStatus.className = 'text-xs text-green-400 font-bold h-4 truncate';
+      this.headerStatus.className = 'text-xs text-pink-200 font-bold italic animate-pulse h-4 truncate';
+    } else if (isLive) {
+      this.headerStatus.textContent = '● Active now';
+      this.headerStatus.className = 'text-xs text-green-300 font-bold h-4 truncate';
     } else {
       this.headerStatus.textContent = formatLastSeen(this.targetLastActive);
-      this.headerStatus.className = 'text-xs text-gray-300 font-medium h-4 truncate';
+      this.headerStatus.className = 'text-xs text-white/80 font-medium h-4 truncate';
     }
   }
 
@@ -400,6 +456,7 @@ export class ChatView {
     this.targetLastActive = targetUser.lastActive || null;
     this.isTargetTyping = false;
     this.clearContextBar();
+    this.applyTheme();
 
     if (this.headerName) this.headerName.textContent = targetUser.name;
     if (this.headerPic) {
@@ -410,6 +467,9 @@ export class ChatView {
 
     if (this.msgInput) this.msgInput.value = '';
     this.hideRecordingBar();
+
+    if (this.statusRefreshTimer) clearInterval(this.statusRefreshTimer);
+    this.statusRefreshTimer = setInterval(() => this.updateHeaderStatus(), 20000);
 
     listenToUserStatus(targetUser.uid, (status) => {
       this.isTargetOnline = status.online;
@@ -428,6 +488,10 @@ export class ChatView {
   }
 
   close() {
+    if (this.statusRefreshTimer) {
+      clearInterval(this.statusRefreshTimer);
+      this.statusRefreshTimer = null;
+    }
     stopCurrentAudio();
     this.cancelVoiceNote();
     this.clearContextBar();
@@ -451,7 +515,6 @@ export class ChatView {
 
     this.msgInput.value = '';
 
-    // Handle Edit Mode
     if (this.editingMsg) {
       const targetMsg = this.editingMsg;
       this.clearContextBar();
@@ -469,7 +532,6 @@ export class ChatView {
       return;
     }
 
-    // Normal Send (with optional Reply)
     const replyPayload = this.replyingTo ? { ...this.replyingTo } : null;
     this.clearContextBar();
 
@@ -528,7 +590,6 @@ export class ChatView {
           }
         },
         () => {
-          // Auto-send cleanly when max duration reached
           showToast("Max recording limit reached, sending...", "warning");
           this.finishAndSendVoiceNote();
         }
@@ -584,17 +645,17 @@ export class ChatView {
 
     if (!messages || messages.length === 0) {
       const icebreakersHtml = TELUGU_ICEBREAKERS.map((phrase) => `
-        <button type="button" data-icebreaker="${escapeHtml(phrase)}" class="bg-white dark:bg-gray-800 hover:bg-pink-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-200 text-xs font-semibold px-3.5 py-2 rounded-full shadow-sm border border-pink-100 dark:border-gray-700 transition active:scale-95">
+        <button type="button" data-icebreaker="${escapeHtml(phrase)}" class="bg-white/95 dark:bg-gray-800/95 hover:bg-pink-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 text-xs font-semibold px-3.5 py-2 rounded-full shadow-md border border-pink-100/70 dark:border-gray-700 transition active:scale-95">
           ${escapeHtml(phrase)}
         </button>
       `).join('');
 
       this.messagesContainer.innerHTML = `
-        <div class="text-center text-gray-600 dark:text-gray-300 bg-yellow-100/90 dark:bg-yellow-900/40 mx-auto px-4 py-2 rounded-xl text-xs mt-4 shadow-sm font-medium max-w-xs">
-          <i class="fa-solid fa-lock mr-1 text-yellow-600"></i> Messages are private between you and ${escapeHtml(this.targetUser?.name || 'match')}.
+        <div class="text-center text-gray-700 dark:text-gray-200 bg-white/80 dark:bg-gray-900/70 backdrop-blur-sm mx-auto px-4 py-2 rounded-xl text-xs mt-4 shadow-sm font-medium max-w-xs">
+          <i class="fa-solid fa-lock mr-1 text-pink-500"></i> Messages are private between you and ${escapeHtml(this.targetUser?.name || 'match')}.
         </div>
         <div class="mt-auto mb-4 text-center px-3">
-          <p class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-3">Break the Ice ✨</p>
+          <p class="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider mb-3 drop-shadow-sm">Break the Ice ✨</p>
           <div class="flex flex-wrap justify-center gap-2">
             ${icebreakersHtml}
           </div>
@@ -604,8 +665,8 @@ export class ChatView {
     }
 
     let html = `
-      <div class="text-center text-gray-600 dark:text-gray-300 bg-yellow-100/90 dark:bg-yellow-900/40 mx-auto px-4 py-2 rounded-xl text-xs mt-3 mb-1 shadow-sm font-medium">
-        <i class="fa-solid fa-lock mr-1 text-yellow-600"></i> End-to-end private chat
+      <div class="text-center text-gray-700 dark:text-gray-200 bg-white/80 dark:bg-gray-900/70 backdrop-blur-sm mx-auto px-4 py-2 rounded-xl text-xs mt-3 mb-1 shadow-sm font-medium">
+        <i class="fa-solid fa-lock mr-1 text-pink-500"></i> End-to-end private chat
       </div>
     `;
 
@@ -618,7 +679,7 @@ export class ChatView {
       if (dateLabel && dateLabel !== lastDateLabel) {
         lastDateLabel = dateLabel;
         html += `
-          <div class="self-center my-2 bg-white/80 dark:bg-gray-800/80 backdrop-blur-sm text-gray-600 dark:text-gray-300 text-[11px] font-bold px-3 py-1 rounded-full shadow-sm">
+          <div class="self-center my-2 bg-white/85 dark:bg-gray-900/75 backdrop-blur-sm text-gray-700 dark:text-gray-200 text-[11px] font-bold px-3 py-1 rounded-full shadow-sm">
             ${escapeHtml(dateLabel)}
           </div>
         `;
@@ -630,16 +691,16 @@ export class ChatView {
       let ticks = '';
       if (isMe) {
         ticks = msg.status === 'read'
-          ? '<span class="text-blue-500 font-bold ml-1 text-xs">✓✓</span>'
-          : '<span class="text-gray-400 font-bold ml-1 text-xs">✓✓</span>';
+          ? '<span class="chat-tick-read font-bold ml-1 text-xs">✓✓</span>'
+          : '<span class="opacity-70 font-bold ml-1 text-xs">✓✓</span>';
       }
 
       let replyHtml = '';
       if (msg.replyTo) {
         replyHtml = `
-          <div class="bg-black/5 dark:bg-black/25 border-l-4 border-pink-500 rounded-md px-2.5 py-1.5 mb-1.5 text-xs">
-            <p class="font-bold text-pink-600 dark:text-pink-400 text-[11px] truncate">${escapeHtml(msg.replyTo.senderName || 'User')}</p>
-            <p class="text-gray-600 dark:text-gray-300 truncate">${escapeHtml(msg.replyTo.text || '')}</p>
+          <div class="bg-black/10 dark:bg-black/30 border-l-4 border-pink-400 rounded-md px-2.5 py-1.5 mb-1.5 text-xs">
+            <p class="font-bold text-[11px] truncate opacity-95">${escapeHtml(msg.replyTo.senderName || 'User')}</p>
+            <p class="truncate opacity-80">${escapeHtml(msg.replyTo.text || '')}</p>
           </div>
         `;
       }
@@ -653,9 +714,9 @@ export class ChatView {
         reactionsHtml = `
           <div class="flex gap-1 mt-1.5 flex-wrap">
             ${Object.entries(counts).map(([emoji, count]) => `
-              <span data-msg-id="${escapeHtml(msg.id)}" data-reaction-emoji="${escapeHtml(emoji)}" class="inline-flex items-center gap-0.5 bg-white/95 dark:bg-gray-800 shadow-sm border border-gray-200 dark:border-gray-700 px-1.5 py-0.5 rounded-full text-xs cursor-pointer active:scale-90 transition">
+              <span data-msg-id="${escapeHtml(msg.id)}" data-reaction-emoji="${escapeHtml(emoji)}" class="inline-flex items-center gap-0.5 bg-white/95 dark:bg-gray-800 text-gray-800 dark:text-white shadow-sm border border-gray-200 dark:border-gray-700 px-1.5 py-0.5 rounded-full text-xs cursor-pointer active:scale-90 transition">
                 <span>${escapeHtml(emoji)}</span>
-                ${count > 1 ? `<span class="text-[10px] text-gray-500 font-bold">${count}</span>` : ''}
+                ${count > 1 ? `<span class="text-[10px] text-gray-500 dark:text-gray-300 font-bold">${count}</span>` : ''}
               </span>
             `).join('')}
           </div>
@@ -673,14 +734,14 @@ export class ChatView {
       } else if (msg.type === 'audio' && msg.mediaUrl) {
         contentHtml = `
           <div class="flex items-center gap-3 py-1 min-w-[195px]">
-            <button type="button" id="audio-btn-${escapeHtml(msg.id)}" data-audio-msg-id="${escapeHtml(msg.id)}" class="w-10 h-10 rounded-full bg-pink-500 text-white flex items-center justify-center shadow-md active:scale-90 transition shrink-0">
+            <button type="button" id="audio-btn-${escapeHtml(msg.id)}" data-audio-msg-id="${escapeHtml(msg.id)}" class="w-10 h-10 rounded-full bg-white/25 backdrop-blur-sm text-current border border-current/25 flex items-center justify-center shadow-md active:scale-90 transition shrink-0">
               <i class="fa-solid fa-play text-sm pointer-events-none"></i>
             </button>
             <div class="flex-1 flex flex-col justify-center">
-              <div class="h-1.5 bg-gray-300 dark:bg-gray-700 rounded-full overflow-hidden w-full">
-                <div id="audio-progress-${escapeHtml(msg.id)}" class="h-full bg-pink-500 w-0 transition-all"></div>
+              <div class="h-1.5 bg-black/15 dark:bg-white/20 rounded-full overflow-hidden w-full">
+                <div id="audio-progress-${escapeHtml(msg.id)}" class="h-full bg-current w-0 transition-all"></div>
               </div>
-              <span class="text-[10px] text-gray-500 dark:text-gray-400 mt-1 font-semibold">
+              <span class="text-[10px] opacity-80 mt-1 font-semibold">
                 ${msg.mediaDuration ? `${Number(msg.mediaDuration)}s Voice Note` : 'Voice Note'}
               </span>
             </div>
@@ -691,20 +752,20 @@ export class ChatView {
       }
 
       const bubbleClass = isMe
-        ? "group bg-[#dcf8c6] dark:bg-[#005c4b] text-gray-800 dark:text-white rounded-2xl rounded-tr-none self-end max-w-[85%] shadow-sm text-sm p-2.5 px-3.5 relative select-none transition-colors"
-        : "group bg-white dark:bg-[#202c33] text-gray-800 dark:text-white rounded-2xl rounded-tl-none self-start max-w-[85%] shadow-sm text-sm p-2.5 px-3.5 relative select-none transition-colors";
+        ? "group chat-bubble-sent self-end max-w-[85%] shadow-md text-sm p-2.5 px-3.5 relative select-none transition-colors"
+        : "group chat-bubble-recv self-start max-w-[85%] shadow-md text-sm p-2.5 px-3.5 relative select-none transition-colors";
 
       html += `
         <div id="msg-${escapeHtml(msg.id)}" data-msg-id="${escapeHtml(msg.id)}" class="${bubbleClass}">
-          <button type="button" data-msg-menu="${escapeHtml(msg.id)}" class="opacity-60 hover:opacity-100 float-right ml-2 -mt-0.5 text-gray-500 dark:text-gray-300 text-xs px-1" title="Message options">
+          <button type="button" data-msg-menu="${escapeHtml(msg.id)}" class="opacity-65 hover:opacity-100 float-right ml-2 -mt-0.5 text-current text-xs px-1" title="Message options">
             <i class="fa-solid fa-ellipsis-vertical pointer-events-none"></i>
           </button>
           ${replyHtml}
           ${contentHtml}
           ${reactionsHtml}
-          <div class="flex items-center justify-end gap-1 text-[10px] text-gray-500 dark:text-gray-300 mt-1 font-semibold clear-both">
+          <div class="flex items-center justify-end gap-1 text-[10px] opacity-75 mt-1 font-semibold clear-both">
             <span>${escapeHtml(timeStr)}</span>
-            ${msg.edited ? '<span class="italic text-[9px] text-gray-400">(edited)</span>' : ''}
+            ${msg.edited ? '<span class="italic text-[9px]">(edited)</span>' : ''}
             ${ticks}
           </div>
         </div>

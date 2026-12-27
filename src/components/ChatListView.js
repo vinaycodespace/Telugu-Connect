@@ -3,7 +3,7 @@
 // =========================================================
 
 import { fetchUserMatches, listenToUnreadCount } from "../services/chatService.js";
-import { escapeHtml, sanitizeImageUrl, formatChatListTime } from "../utils/helpers.js";
+import { escapeHtml, sanitizeImageUrl, formatChatListTime, isUserLiveActive } from "../utils/helpers.js";
 
 export class ChatListView {
   constructor({ onSelectChat, onBack, onTotalUnreadChange }) {
@@ -145,7 +145,7 @@ export class ChatListView {
 
       row.innerHTML = `
         <div class="avatar-pic w-14 h-14 rounded-full bg-gray-200 dark:bg-gray-700 bg-cover bg-center relative shadow-sm shrink-0">
-          ${targetProfile.online ? '<div class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-gray-900 shadow-sm"></div>' : ''}
+          ${isUserLiveActive(targetProfile) ? '<div class="absolute bottom-0 right-0 w-3.5 h-3.5 bg-green-500 rounded-full border-2 border-white dark:border-gray-900 shadow-sm"></div>' : ''}
         </div>
         <div class="flex-1 min-w-0">
           <div class="flex justify-between items-baseline mb-0.5 gap-2">

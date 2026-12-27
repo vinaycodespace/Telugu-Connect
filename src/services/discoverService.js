@@ -3,7 +3,7 @@
 // =========================================================
 
 import { db, collection, query, where, getDocs, doc, getDoc, setDoc, deleteDoc } from "../config/firebase.js";
-import { playMatchSound } from "../utils/helpers.js";
+import { playMatchSound, isUserLiveActive } from "../utils/helpers.js";
 
 /**
  * Resolves effective gender filter given user preference.
@@ -61,7 +61,7 @@ export async function fetchDiscoveryProfiles(
 
       const sharedInterests = (data.interests || []).filter((tag) => myInterests.has(tag));
       const sameCityBonus = myCityLower && candCityLower === myCityLower ? 2 : 0;
-      const onlineBonus = data.online ? 1 : 0;
+      const onlineBonus = isUserLiveActive(data) ? 1 : 0;
       const matchScore = sharedInterests.length * 3 + sameCityBonus + onlineBonus;
 
       profiles.push({

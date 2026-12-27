@@ -4,20 +4,23 @@
 
 import { updateProfile, compressImageFile, getUserProfile } from "../services/profileService.js";
 import { fetchBlockedUids, unblockUser } from "../services/safetyService.js";
+import { getUserAuthProviders, getCurrentAuthEmail } from "../services/authService.js";
 import { INTEREST_TAGS, LOOKING_FOR_OPTIONS } from "../utils/constants.js";
 import { escapeHtml, sanitizeImageUrl, showToast } from "../utils/helpers.js";
 
 export class SettingsView {
-  constructor({ onBack, onLogout, onDeleteAccount, onProfileUpdated, onUnblock }) {
+  constructor({ onBack, onLogout, onDeleteAccount, onProfileUpdated, onUnblock, onOpenChatTheme }) {
     this.onBack = onBack;
     this.onLogout = onLogout;
     this.onDeleteAccount = onDeleteAccount;
     this.onProfileUpdated = onProfileUpdated;
     this.onUnblock = onUnblock;
+    this.onOpenChatTheme = onOpenChatTheme;
 
     this.currentUser = null;
     this.pendingBase64Photo = null;
     this.selectedInterests = new Set();
+    this.deleteOtpCode = null;
 
     this.initElements();
   }
@@ -31,10 +34,23 @@ export class SettingsView {
     this.picPreview = document.getElementById('edit-pic-preview');
     this.picInput = document.getElementById('edit-pic-file');
     this.updateBtn = document.getElementById('update-profile-btn');
+    this.chatThemeBtn = document.getElementById('settings-chat-theme-btn');
     this.blockedContainer = document.getElementById('blocked-users-list');
     this.logoutBtn = document.getElementById('settings-logout-btn');
     this.deleteBtn = document.getElementById('settings-delete-btn');
     this.interestsContainer = document.getElementById('settings-interests-picker');
+
+    // Delete Account Modal Elements
+    this.deleteModal = document.getElementById('delete-account-modal');
+    this.deleteOtpDisplay = document.getElementById('delete-otp-display');
+    this.deleteOtpInput = document.getElementById('delete-otp-input');
+    this.deletePasswordWrap = document.getElementById('delete-password-wrap');
+    this.deletePasswordInput = document.getElementById('delete-password-input');
+    this.deleteProviderHint = document.getElementById('delete-provider-hint');
+    this.deleteErrorText = document.getElementById('delete-modal-error');
+    this.deleteConfirmBtn = document.getElementById('delete-confirm-btn');
+    this.deleteCancelBtn = document.getElementById('delete-cancel-btn');
+    this.deleteCloseBtn = document.getElementById('delete-close-btn');
 
     if (this.lookingForSelect) {
       this.lookingForSelect.innerHTML = LOOKING_FOR_OPTIONS.map((opt) =>
@@ -44,8 +60,24 @@ export class SettingsView {
 
     if (this.backBtn) this.backBtn.onclick = () => this.onBack();
     if (this.logoutBtn) this.logoutBtn.onclick = () => this.onLogout();
-    if (this.deleteBtn) this.deleteBtn.onclick = () => this.handleDelete();
+    if (this.deleteBtn) this.deleteBtn.onclick = () => this.openDeleteModal();
     if (this.updateBtn) this.updateBtn.onclick = () => this.handleSave();
+    if (this.chatThemeBtn) {
+      this.chatThemeBtn.onclick = () => {
+        if (this.onOpenChatTheme) this.onOpenChatTheme();
+      };
+    }
+
+    if (this.deleteCancelBtn) this.deleteCancelBtn.onclick = () => this.closeDeleteModal();
+    if (this.deleteCloseBtn) this.deleteCloseBtn.onclick = () => this.closeDeleteModal();
+    if (this.deleteModal) {
+      this.deleteModal.onclick = (e) => {
+        if (e.target === this.deleteModal) this.closeDeleteModal();
+      };
+    }
+    if (this.deleteConfirmBtn) {
+      this.deleteConfirmBtn.onclick = () => this.confirmDeleteAccount();
+    }
 
     if (this.picInput) {
       this.picInput.onchange = async (e) => {
@@ -233,11 +265,77 @@ export class SettingsView {
     }
   }
 
-  handleDelete() {
-    const otp = Math.floor(1000 + Math.random() * 9000);
-    const code = prompt(`⚠️ Permanent Account Deletion!\nType this OTP to confirm deletion: ${otp}`);
-    if (code === String(otp)) {
-      this.onDeleteAccount();
+  openDeleteModal() {
+    if (!this.deleteModal) return;
+
+    this.deleteOtpCode = String(Math.floor(1000 + Math.random() * 9000));
+    if (this.deleteOtpDisplay) this.deleteOtpDisplay.textContent = this.deleteOtpCode;
+    if (this.deleteOtpInput) this.deleteOtpInput.value = '';
+    if (this.deletePasswordInput) this.deletePasswordInput.value = '';
+    if (this.deleteErrorText) {
+      this.deleteErrorText.textContent = '';
+      this.deleteErrorText.classList.add('hidden');
+    }
+
+    const providers = getUserAuthProviders();
+    const needsPassword = providers.includes('password');
+    if (this.deletePasswordWrap) {
+      this.deletePasswordWrap.classList.toggle('hidden', !needsPassword);
+    }
+    if (this.deleteProviderHint) {
+      const email = getCurrentAuthEmail();
+      this.deleteProviderHint.textContent = needsPassword
+        ? `For security, enter your password${email ? ` (${email})` : ''} to confirm.`
+        : "You'll be asked to confirm via Google Sign-In so deletion completes cleanly.";
+    }
+
+    this.deleteModal.style.display = 'flex';
+  }
+
+  closeDeleteModal() {
+    if (this.deleteModal) this.deleteModal.style.display = 'none';
+  }
+
+  showDeleteError(msg) {
+    if (this.deleteErrorText) {
+      this.deleteErrorText.textContent = msg;
+      this.deleteErrorText.classList.remove('hidden');
+    } else {
+      showToast(msg, "error");
+    }
+  }
+
+  async confirmDeleteAccount() {
+    const typedOtp = this.deleteOtpInput?.value.trim() || '';
+    if (typedOtp !== this.deleteOtpCode) {
+      this.showDeleteError("Confirmation OTP does not match.");
+      return;
+    }
+
+    const providers = getUserAuthProviders();
+    const needsPassword = providers.includes('password');
+    const password = this.deletePasswordInput?.value || '';
+
+    if (needsPassword && !password) {
+      this.showDeleteError("Please enter your current password.");
+      return;
+    }
+
+    if (this.deleteConfirmBtn) {
+      this.deleteConfirmBtn.disabled = true;
+      this.deleteConfirmBtn.textContent = "Verifying & Deleting...";
+    }
+
+    try {
+      await this.onDeleteAccount({ password });
+      this.closeDeleteModal();
+    } catch (err) {
+      this.showDeleteError(err.message || "Could not delete account.");
+    } finally {
+      if (this.deleteConfirmBtn) {
+        this.deleteConfirmBtn.disabled = false;
+        this.deleteConfirmBtn.textContent = "Permanently Delete";
+      }
     }
   }
 }

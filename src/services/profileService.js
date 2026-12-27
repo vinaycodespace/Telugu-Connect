@@ -1,8 +1,8 @@
 // =========================================================
-// Telugu Connect - Profile & Image Service
+// Telugu Connect - Profile, Image & Live Presence Service
 // =========================================================
 
-import { IMAGE_CONFIG } from "../utils/constants.js";
+import { IMAGE_CONFIG, PRESENCE_CONFIG } from "../utils/constants.js";
 import { getInitialsAvatar } from "../utils/helpers.js";
 import { db, doc, setDoc, getDoc, deleteDoc, serverTimestamp } from "../config/firebase.js";
 
@@ -102,12 +102,27 @@ export async function updateProfile(uid, updates) {
   if (updates.city) cleanUpdates.city = updates.city.trim().substring(0, 60);
   if (updates.lookingFor !== undefined) cleanUpdates.lookingFor = String(updates.lookingFor).substring(0, 40);
   if (updates.preferredGender !== undefined) cleanUpdates.preferredGender = String(updates.preferredGender).substring(0, 20);
+  if (updates.chatTheme !== undefined) cleanUpdates.chatTheme = String(updates.chatTheme).substring(0, 120);
   if (updates.bio !== undefined) cleanUpdates.bio = updates.bio.trim().substring(0, 300);
   if (updates.interests) cleanUpdates.interests = updates.interests.slice(0, 5);
   if (updates.profilePicUrl) cleanUpdates.profilePicUrl = updates.profilePicUrl;
 
   await setDoc(doc(db, "Users", uid), cleanUpdates, { merge: true });
   return cleanUpdates;
+}
+
+/**
+ * Persists user's preferred chat theme token to Firestore.
+ */
+export async function saveChatThemePreference(uid, themeToken) {
+  if (!uid) return;
+  try {
+    await setDoc(doc(db, "Users", uid), {
+      chatTheme: String(themeToken || 'emerald').substring(0, 120)
+    }, { merge: true });
+  } catch (e) {
+    // Non-fatal; localStorage still holds preference
+  }
 }
 
 /**
@@ -119,12 +134,13 @@ export async function getUserProfile(uid) {
 }
 
 /**
- * Sets online status flag.
+ * Sets online status flag and server timestamp.
  */
 export async function setOnlineStatus(uid, isOnline) {
+  if (!uid) return;
   try {
     await setDoc(doc(db, "Users", uid), {
-      online: isOnline,
+      online: !!isOnline,
       lastActive: serverTimestamp()
     }, { merge: true });
   } catch (e) {
@@ -137,4 +153,104 @@ export async function setOnlineStatus(uid, isOnline) {
  */
 export async function deleteUserProfileDoc(uid) {
   await deleteDoc(doc(db, "Users", uid));
+}
+
+// =========================================================
+// Live Activity Heartbeat Controller
+// =========================================================
+let heartbeatInterval = null;
+let lastInteractionAt = Date.now();
+let currentOnlineState = false;
+let activityListenersBound = false;
+let activeUidGetter = null;
+
+function markUserInteraction() {
+  const now = Date.now();
+  const wasAway = !currentOnlineState && !document.hidden;
+  lastInteractionAt = now;
+
+  if (wasAway && activeUidGetter) {
+    const uid = activeUidGetter();
+    if (uid) {
+      currentOnlineState = true;
+      setOnlineStatus(uid, true);
+    }
+  }
+}
+
+function handleVisibilityOrHide() {
+  if (!activeUidGetter) return;
+  const uid = activeUidGetter();
+  if (!uid) return;
+
+  if (document.hidden) {
+    if (currentOnlineState) {
+      currentOnlineState = false;
+      setOnlineStatus(uid, false);
+    }
+  } else {
+    lastInteractionAt = Date.now();
+    currentOnlineState = true;
+    setOnlineStatus(uid, true);
+  }
+}
+
+function handlePageLeave() {
+  if (!activeUidGetter) return;
+  const uid = activeUidGetter();
+  if (uid && currentOnlineState) {
+    currentOnlineState = false;
+    setOnlineStatus(uid, false);
+  }
+}
+
+export function startPresenceHeartbeat(getUid) {
+  activeUidGetter = getUid;
+  lastInteractionAt = Date.now();
+
+  const uid = getUid();
+  if (uid && !document.hidden) {
+    currentOnlineState = true;
+    setOnlineStatus(uid, true);
+  }
+
+  if (!activityListenersBound) {
+    activityListenersBound = true;
+    const events = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
+    let throttleTimer = null;
+    const onActivity = () => {
+      if (throttleTimer) return;
+      throttleTimer = setTimeout(() => { throttleTimer = null; }, 5000);
+      markUserInteraction();
+    };
+    events.forEach((evt) => window.addEventListener(evt, onActivity, { passive: true }));
+    document.addEventListener('visibilitychange', handleVisibilityOrHide);
+    window.addEventListener('pagehide', handlePageLeave);
+    window.addEventListener('beforeunload', handlePageLeave);
+  }
+
+  if (heartbeatInterval) clearInterval(heartbeatInterval);
+  heartbeatInterval = setInterval(() => {
+    if (!activeUidGetter) return;
+    const currentUid = activeUidGetter();
+    if (!currentUid) return;
+
+    const isActivelyInteracting = !document.hidden && (Date.now() - lastInteractionAt) <= PRESENCE_CONFIG.IDLE_TIMEOUT_MS;
+    if (isActivelyInteracting) {
+      currentOnlineState = true;
+      setOnlineStatus(currentUid, true);
+    } else if (currentOnlineState) {
+      currentOnlineState = false;
+      setOnlineStatus(currentUid, false);
+    }
+  }, PRESENCE_CONFIG.HEARTBEAT_INTERVAL_MS);
+}
+
+export function stopPresenceHeartbeat() {
+  if (heartbeatInterval) {
+    clearInterval(heartbeatInterval);
+    heartbeatInterval = null;
+  }
+  currentOnlineState = false;
+  activeUidGetter = null;
 }

@@ -2,6 +2,8 @@
 // Telugu Connect - Helper Utilities
 // =========================================================
 
+import { PRESENCE_CONFIG } from "./constants.js";
+
 // Audio Context Singleton for synthesized UI chimes
 let audioCtx = null;
 function getAudioContext() {
@@ -196,6 +198,17 @@ export function formatLastSeen(timestamp) {
     return `Last seen today at ${date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`;
   }
   return `Last seen ${date.toLocaleDateString([], { month: 'short', day: 'numeric' })}`;
+}
+
+/**
+ * Checks whether a user is genuinely active right now on the website.
+ * Requires online === true AND a fresh lastActive heartbeat within ONLINE_STALE_WINDOW_MS.
+ */
+export function isUserLiveActive(userData) {
+  if (!userData || userData.online !== true) return false;
+  const lastDate = toDateObj(userData.lastActive);
+  if (!lastDate) return false;
+  return (Date.now() - lastDate.getTime()) <= PRESENCE_CONFIG.ONLINE_STALE_WINDOW_MS;
 }
 
 // 6. Clipboard Helper

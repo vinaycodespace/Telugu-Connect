@@ -28,11 +28,13 @@ import {
   formatDateDivider,
   formatLastSeen,
   isUserLiveActive,
+  getSmartIcebreakers,
   copyToClipboard,
   triggerHaptic,
-  showToast
+  showToast,
+  showWebNotification
 } from "../utils/helpers.js";
-import { CHAT_CONFIG, TELUGU_ICEBREAKERS, CHAT_THEMES, BUBBLE_ACCENTS } from "../utils/constants.js";
+import { CHAT_CONFIG, CHAT_THEMES, BUBBLE_ACCENTS } from "../utils/constants.js";
 
 export class ChatView {
   constructor({ onBack, onOpenProfile, onBlock, onReport, onOpenTheme }) {
@@ -65,6 +67,7 @@ export class ChatView {
     this.header = document.getElementById('chat-header');
     this.headerPic = document.getElementById('chat-header-pic');
     this.headerName = document.getElementById('chat-header-name');
+    this.headerVerified = document.getElementById('chat-header-verified');
     this.headerStatus = document.getElementById('chat-header-status');
     this.messagesContainer = document.getElementById('chat-messages-container');
     this.msgInput = document.getElementById('msg-input');
@@ -459,6 +462,9 @@ export class ChatView {
     this.applyTheme();
 
     if (this.headerName) this.headerName.textContent = targetUser.name;
+    if (this.headerVerified) {
+      this.headerVerified.classList.toggle('hidden', !targetUser.isVerified);
+    }
     if (this.headerPic) {
       const safePic = sanitizeImageUrl(targetUser.profilePicUrl, targetUser.name);
       this.headerPic.style.backgroundImage = `url("${safePic}")`;
@@ -474,6 +480,9 @@ export class ChatView {
     listenToUserStatus(targetUser.uid, (status) => {
       this.isTargetOnline = status.online;
       this.targetLastActive = status.lastActive;
+      if (this.headerVerified && status.isVerified !== undefined) {
+        this.headerVerified.classList.toggle('hidden', !status.isVerified);
+      }
       this.updateHeaderStatus();
     });
 
@@ -482,9 +491,21 @@ export class ChatView {
       this.updateHeaderStatus();
     });
 
-    listenToMessages(chatId, currentUser.uid, (messages) => {
-      this.renderMessages(messages);
-    });
+    listenToMessages(
+      chatId,
+      currentUser.uid,
+      (messages) => {
+        this.renderMessages(messages);
+      },
+      (incomingMsg) => {
+        const preview = incomingMsg.type === 'image'
+          ? 'Sent you a photo 📷'
+          : incomingMsg.type === 'audio'
+          ? 'Sent a voice note 🎙️'
+          : incomingMsg.text;
+        showWebNotification(`${targetUser.name} · Telugu Connect`, preview || 'New message');
+      }
+    );
   }
 
   close() {
@@ -644,8 +665,9 @@ export class ChatView {
     this.messagesMap.clear();
 
     if (!messages || messages.length === 0) {
-      const icebreakersHtml = TELUGU_ICEBREAKERS.map((phrase) => `
-        <button type="button" data-icebreaker="${escapeHtml(phrase)}" class="bg-white/95 dark:bg-gray-800/95 hover:bg-pink-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 text-xs font-semibold px-3.5 py-2 rounded-full shadow-md border border-pink-100/70 dark:border-gray-700 transition active:scale-95">
+      const smartStarters = getSmartIcebreakers(this.currentUser, this.targetUser);
+      const icebreakersHtml = smartStarters.map((phrase) => `
+        <button type="button" data-icebreaker="${escapeHtml(phrase)}" class="bg-white/95 dark:bg-gray-800/95 hover:bg-pink-50 dark:hover:bg-gray-700 text-gray-800 dark:text-gray-100 text-xs font-semibold px-3.5 py-2 rounded-full shadow-md border border-pink-100/70 dark:border-gray-700 transition active:scale-95 text-left">
           ${escapeHtml(phrase)}
         </button>
       `).join('');
@@ -655,7 +677,7 @@ export class ChatView {
           <i class="fa-solid fa-lock mr-1 text-pink-500"></i> Messages are private between you and ${escapeHtml(this.targetUser?.name || 'match')}.
         </div>
         <div class="mt-auto mb-4 text-center px-3">
-          <p class="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider mb-3 drop-shadow-sm">Break the Ice ✨</p>
+          <p class="text-xs font-bold text-gray-600 dark:text-gray-300 uppercase tracking-wider mb-3 drop-shadow-sm">Smart Match Icebreakers ✨</p>
           <div class="flex flex-wrap justify-center gap-2">
             ${icebreakersHtml}
           </div>

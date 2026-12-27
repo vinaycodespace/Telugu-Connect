@@ -63,10 +63,52 @@ export const BAD_WORDS_LIST = [
 ];
 
 export const IMAGE_CONFIG = {
-  MAX_WIDTH: 320,
-  MAX_HEIGHT: 320,
-  QUALITY: 0.65,
-  MAX_BYTE_SIZE: 60000 // 60KB max for safe Firestore storage without bloat
+  MAX_WIDTH: 720,
+  MAX_HEIGHT: 900,
+  QUALITY: 0.80,
+  MAX_BYTE_SIZE: 105000 // ~105KB per crisp photo; 4 photos stay well under 1MB Firestore limit
+};
+
+export const TELUGU_PROMPTS = [
+  "Best biryani spot in Hyderabad?",
+  "Unpopular Tollywood opinion?",
+  "Weekend vibe: Tank Bund or Netflix?",
+  "Go-to Telugu comfort food?",
+  "Irani Chai or Filter Coffee — why?",
+  "A Telugu song currently on repeat?"
+];
+
+export const DAILY_POLLS = [
+  { id: "chai_coffee", question: "Morning fuel of choice?", optionA: "Irani Chai ☕", optionB: "Filter Coffee 🥛" },
+  { id: "vizag_araku", question: "Ideal weekend getaway?", optionA: "Vizag Beach 🏖️", optionB: "Araku Valley ⛰️" },
+  { id: "biryani_war", question: "Ultimate Biryani champion?", optionA: "Hyderabadi Dum 🍗", optionB: "Vijayawada Fry 🔥" },
+  { id: "tollywood_dir", question: "Pick a Telugu cinema vibe!", optionA: "Rajamouli Epics ⚔️", optionB: "Trivikram Comedy ✍️" },
+  { id: "tankbund_drive", question: "Saturday night in Hyd?", optionA: "Tank Bund Walk 🌆", optionB: "ORR Midnight Drive 🚗" },
+  { id: "tiffin_pick", question: "Best Sunday breakfast?", optionA: "Ghee Masala Dosa 🥞", optionB: "Pesarattu Upma 🌿" },
+  { id: "ipl_vibe", question: "Cricket match mood?", optionA: "Stadium Roar 🏟️", optionB: "Chai & Couch TV 📺" }
+];
+
+export const COMMUNITY_ROOMS = [
+  { id: "hyd-techies", name: "Hyderabad Techies", emoji: "💻", desc: "IT, startups, Hitech City & weekend meetups" },
+  { id: "tollywood-adda", name: "Tollywood Adda", emoji: "🎬", desc: "Movie reviews, FDFS hype & soundtrack talk" },
+  { id: "biryani-club", name: "Biryani & Foodies", emoji: "🍗", desc: "Best Haleem, Mandi, street food & cafes" },
+  { id: "vizag-coastal", name: "Vizag & Coastal Vibes", emoji: "🌊", desc: "RK Beach, Vijayawada, Guntur & Tirupati folks" },
+  { id: "global-nri", name: "USA & Global NRIs", emoji: "🌎", desc: "Telugu youth abroad sharing memes & life" }
+];
+
+export const SHARED_INTEREST_ICEBREAKERS = {
+  "Tollywood 🎬": "Fellow Tollywood fan! What's your favorite recent Telugu movie? 🎬",
+  "Biryani Lover 🍗": "Important question: what's the best Biryani spot you've tried? 🍗",
+  "Chai Addict ☕": "Chai first! Irani chai at Charminar or ginger chai anywhere? ☕",
+  "Cricket 🏏": "Big cricket fan too! Are you team SRH or cheering for someone else? 🏏",
+  "Software / Tech 💻": "Hey techie! How's the work/coding grind treating you this week? 💻",
+  "Telugu Memes 😂": "Drop your favorite Telugu movie meme dialogue right now 😂",
+  "Telugu Melodies 🎵": "Which Telugu melody is stuck in your head this week? 🎵",
+  "Travel & Trips ✈️": "What's at the top of your travel bucket list right now? ✈️",
+  "Street Food 🥘": "Panipuri, Punugulu, or Mirchi Bajji — pick one forever! 🥘",
+  "Fitness & Gym 🏋️": "Morning workout or evening gym session? 🏋️",
+  "Photography 📸": "What's your favorite spot for golden hour photos? 📸",
+  "Gaming 🎮": "What games are you hooked on lately? 🎮"
 };
 
 export const CHAT_CONFIG = {

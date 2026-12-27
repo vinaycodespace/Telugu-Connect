@@ -87,6 +87,24 @@ service cloud.firestore {
              (data.interests is list && data.interests.size() <= 8);
     }
 
+    function isValidPhotosList(data) {
+      return !('photos' in data) ||
+             (data.photos is list && data.photos.size() <= 4);
+    }
+
+    function isValidPromptsList(data) {
+      return !('prompts' in data) ||
+             (data.prompts is list && data.prompts.size() <= 3);
+    }
+
+    function isValidVerifiedField(data) {
+      return !('isVerified' in data) ||
+             data.isVerified == false ||
+             (data.isVerified is bool &&
+              (request.auth.token.email_verified == true ||
+               (resource != null && resource.data.get('isVerified', false) == true)));
+    }
+
     // ===============================================================
     // Domain Validators
     // ===============================================================
@@ -103,6 +121,11 @@ service cloud.firestore {
              isValidOptionalString('chatTheme', 120) &&
              isValidOptionalString('bio', 300) &&
              isValidOptionalString('profilePicUrl', 180000) &&
+             isValidOptionalString('voiceIntroUrl', 85000) &&
+             (!('voiceIntroDuration' in data) || (data.voiceIntroDuration is number && data.voiceIntroDuration >= 0 && data.voiceIntroDuration <= 20)) &&
+             isValidPhotosList(data) &&
+             isValidPromptsList(data) &&
+             isValidVerifiedField(data) &&
              isValidInterestsList(data);
     }
 
@@ -255,6 +278,30 @@ service cloud.firestore {
                        request.resource.data.reason.size() > 0 &&
                        request.resource.data.reason.size() <= 200;
       allow read, update, delete: if false;
+    }
+
+    // Daily Polls Collection
+    match /Polls/{pollId}/Votes/{userId} {
+      allow read: if isAuthenticated();
+      allow create, update: if isOwner(userId) &&
+                               request.resource.data.option in ['A', 'B'] &&
+                               request.resource.data.timestamp is number;
+      allow delete: if isOwner(userId);
+    }
+
+    // Community Rooms Collection
+    match /Rooms/{roomId}/Messages/{messageId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() &&
+                       request.resource.data.senderId == request.auth.uid &&
+                       request.resource.data.senderName is string &&
+                       request.resource.data.senderName.size() > 0 &&
+                       request.resource.data.senderName.size() <= 60 &&
+                       request.resource.data.text is string &&
+                       request.resource.data.text.size() > 0 &&
+                       request.resource.data.text.size() <= 1000 &&
+                       request.resource.data.rawTimestamp is number;
+      allow delete: if isAuthenticated() && resource.data.senderId == request.auth.uid;
     }
   }
 }

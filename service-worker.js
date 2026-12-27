@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telugu-connect-v4';
+const CACHE_NAME = 'telugu-connect-v5';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -20,7 +20,8 @@ const STATIC_ASSETS = [
   './src/components/ProfileModal.js',
   './src/components/MatchModal.js',
   './src/components/SettingsView.js',
-  './src/components/FilterModal.js'
+  './src/components/FilterModal.js',
+  './src/components/ChatThemeModal.js'
 ];
 
 self.addEventListener('install', (event) => {

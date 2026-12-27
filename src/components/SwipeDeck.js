@@ -2,7 +2,7 @@
 // Telugu Connect - Swipe Deck Component
 // =========================================================
 
-import { escapeHtml, sanitizeImageUrl, triggerHaptic } from "../utils/helpers.js";
+import { escapeHtml, sanitizeImageUrl, triggerHaptic, isUserLiveActive } from "../utils/helpers.js";
 
 export class SwipeDeck {
   constructor({ containerId, onSwipe, onUndo, onCardClick }) {
@@ -102,7 +102,7 @@ export class SwipeDeck {
     const topBadgesHtml = `
       <div class="absolute top-4 left-4 right-4 flex justify-between items-start z-30 pointer-events-none gap-2">
         <div class="flex flex-wrap gap-1.5">
-          ${profile.online ? `
+          ${isUserLiveActive(profile) ? `
             <span class="inline-flex items-center gap-1.5 bg-black/50 backdrop-blur-md text-white text-[11px] font-bold px-2.5 py-1 rounded-full border border-white/15">
               <span class="w-2 h-2 rounded-full bg-green-400 animate-pulse"></span> Online
             </span>

@@ -15,7 +15,9 @@ import {
   getUserProfile,
   saveInitialProfile,
   setOnlineStatus,
-  compressImageFile
+  compressImageFile,
+  startPresenceHeartbeat,
+  stopPresenceHeartbeat
 } from "./services/profileService.js";
 import {
   fetchDiscoveryProfiles,
@@ -33,6 +35,7 @@ import { ProfileModal } from "./components/ProfileModal.js";
 import { MatchModal } from "./components/MatchModal.js";
 import { SettingsView } from "./components/SettingsView.js";
 import { FilterModal } from "./components/FilterModal.js";
+import { ChatThemeModal } from "./components/ChatThemeModal.js";
 import { escapeHtml, sanitizeImageUrl, showToast, triggerHaptic } from "./utils/helpers.js";
 import { INTEREST_TAGS, TELUGU_CITIES, LOOKING_FOR_OPTIONS } from "./utils/constants.js";
 
@@ -77,6 +80,9 @@ class TeluguConnectApp {
     document.documentElement.classList.toggle('dark');
     const isDark = document.documentElement.classList.contains('dark');
     localStorage.setItem('tc_theme', isDark ? 'dark' : 'light');
+    if (this.chatView && this.currentScreen === 'chat-screen') {
+      this.chatView.applyTheme();
+    }
     triggerHaptic([10]);
   }
 
@@ -146,6 +152,17 @@ class TeluguConnectApp {
       }
     });
 
+    this.chatThemeModal = new ChatThemeModal({
+      onThemeApplied: (cfg) => {
+        if (this.currentUser && cfg && !cfg._isPerChat) {
+          this.currentUser.chatTheme = `${cfg.themeId}|${cfg.accentId}|${cfg.bubbleStyle}`;
+        }
+        if (this.chatView && this.currentScreen === 'chat-screen') {
+          this.chatView.applyTheme(cfg);
+        }
+      }
+    });
+
     this.chatView = new ChatView({
       onBack: () => {
         unsubscribeAllChatListeners();
@@ -154,6 +171,9 @@ class TeluguConnectApp {
       },
       onOpenProfile: (targetUser) => {
         this.profileModal.open(targetUser);
+      },
+      onOpenTheme: (chatId) => {
+        this.chatThemeModal.open(this.currentUser?.uid, chatId, this.currentUser?.chatTheme);
       },
       onBlock: async (targetUser) => {
         if (confirm(`Block ${targetUser.name} permanently? You will not see their messages or profile.`)) {
@@ -205,8 +225,12 @@ class TeluguConnectApp {
       onBack: () => {
         this.switchScreen('home-screen', false);
       },
+      onOpenChatTheme: () => {
+        this.chatThemeModal.open(this.currentUser?.uid, null, this.currentUser?.chatTheme);
+      },
       onLogout: async () => {
         if (confirm("Are you sure you want to log out?")) {
+          stopPresenceHeartbeat();
           unsubscribeAllChatListeners();
           this.chatListView.cleanup();
           await logoutUser(this.currentUser ? this.currentUser.uid : null);
@@ -214,16 +238,14 @@ class TeluguConnectApp {
           this.switchScreen('login-screen', false);
         }
       },
-      onDeleteAccount: async () => {
-        try {
-          unsubscribeAllChatListeners();
-          this.chatListView.cleanup();
-          await deleteUserAccount(this.currentUser ? this.currentUser.uid : null);
-          showToast("Account deleted successfully.");
-          this.switchScreen('login-screen', false);
-        } catch (e) {
-          showToast(e.message || "Failed to delete account", "error");
-        }
+      onDeleteAccount: async ({ password } = {}) => {
+        const uid = this.currentUser ? this.currentUser.uid : null;
+        await deleteUserAccount(uid, { password });
+        stopPresenceHeartbeat();
+        unsubscribeAllChatListeners();
+        this.chatListView.cleanup();
+        showToast("Account deleted successfully.");
+        this.switchScreen('login-screen', false);
       },
       onProfileUpdated: (updatedUser) => {
         this.currentUser = updatedUser;
@@ -294,24 +316,13 @@ class TeluguConnectApp {
       this.loadDiscoverFeed();
     });
 
-    // Network status & Visibility presence
+    // Network status listeners
     window.addEventListener('online', () => {
       showToast("Back online 🟢", "success");
-      if (this.currentUser) setOnlineStatus(this.currentUser.uid, true);
+      if (this.currentUser && !document.hidden) setOnlineStatus(this.currentUser.uid, true);
     });
     window.addEventListener('offline', () => {
       showToast("Offline 🔴 Check connection", "warning");
-    });
-
-    document.addEventListener('visibilitychange', () => {
-      if (this.currentUser) {
-        setOnlineStatus(this.currentUser.uid, !document.hidden);
-      }
-    });
-    window.addEventListener('beforeunload', () => {
-      if (this.currentUser) {
-        setOnlineStatus(this.currentUser.uid, false);
-      }
     });
   }
 
@@ -321,6 +332,16 @@ class TeluguConnectApp {
       const lightbox = document.getElementById('image-lightbox-modal');
       if (lightbox && lightbox.style.display === 'flex') {
         lightbox.style.display = 'none';
+        return;
+      }
+      const chatThemeModal = document.getElementById('chat-theme-modal');
+      if (chatThemeModal && chatThemeModal.style.display === 'flex') {
+        this.chatThemeModal.close();
+        return;
+      }
+      const deleteModal = document.getElementById('delete-account-modal');
+      if (deleteModal && deleteModal.style.display === 'flex') {
+        this.settingsView.closeDeleteModal();
         return;
       }
       const actionSheet = document.getElementById('msg-action-sheet');
@@ -603,6 +624,7 @@ class TeluguConnectApp {
           });
 
           this.currentUser = profile;
+          startPresenceHeartbeat(() => this.currentUser?.uid || null);
           showToast(`Welcome to Telugu Connect, ${profile.name}!`);
           this.switchScreen('home-screen', false);
           this.loadDiscoverFeed();
@@ -648,7 +670,7 @@ class TeluguConnectApp {
           }
 
           this.currentUser = { ...profile, uid: user.uid };
-          await setOnlineStatus(user.uid, true);
+          startPresenceHeartbeat(() => this.currentUser?.uid || null);
 
           this.blockedUids = await fetchBlockedUids(user.uid);
           this.swipedUids = await fetchSwipedUids(user.uid);
@@ -670,6 +692,7 @@ class TeluguConnectApp {
           this.switchScreen('login-screen', false);
         }
       } else {
+        stopPresenceHeartbeat();
         this.currentUser = null;
         this.switchScreen('login-screen', false);
       }

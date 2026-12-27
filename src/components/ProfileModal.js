@@ -2,7 +2,7 @@
 // Telugu Connect - Profile Details Modal Component
 // =========================================================
 
-import { escapeHtml, sanitizeImageUrl, formatLastSeen } from "../utils/helpers.js";
+import { escapeHtml, sanitizeImageUrl, formatLastSeen, isUserLiveActive } from "../utils/helpers.js";
 
 export class ProfileModal {
   constructor() {
@@ -52,7 +52,7 @@ export class ProfileModal {
       }
     }
     if (this.userStatus) {
-      this.userStatus.textContent = userData.online ? '🟢 Online now' : formatLastSeen(userData.lastActive);
+      this.userStatus.textContent = isUserLiveActive(userData) ? '🟢 Active now' : formatLastSeen(userData.lastActive);
     }
     if (this.userBio) {
       this.userBio.textContent = userData.bio || "Hey there! I am using Telugu Connect.";

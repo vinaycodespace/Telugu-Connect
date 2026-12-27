@@ -1,4 +1,4 @@
-const CACHE_NAME = 'telugu-connect-v5';
+const CACHE_NAME = 'telugu-connect-v6';
 const STATIC_ASSETS = [
   './',
   './index.html',
@@ -14,9 +14,13 @@ const STATIC_ASSETS = [
   './src/services/chatService.js',
   './src/services/audioService.js',
   './src/services/safetyService.js',
+  './src/services/pollService.js',
+  './src/services/roomService.js',
   './src/components/SwipeDeck.js',
   './src/components/ChatView.js',
   './src/components/ChatListView.js',
+  './src/components/RoomChatView.js',
+  './src/components/PollCard.js',
   './src/components/ProfileModal.js',
   './src/components/MatchModal.js',
   './src/components/SettingsView.js',

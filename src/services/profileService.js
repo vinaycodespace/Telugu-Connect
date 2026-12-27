@@ -53,9 +53,13 @@ export function compressImageFile(
         ctx.drawImage(img, 0, 0, width, height);
 
         let compressedDataUrl = canvas.toDataURL('image/jpeg', quality);
+        const maxEncodedLen = Math.round(maxByteLimitFor(quality) * 1.37);
 
-        if (compressedDataUrl.length > IMAGE_CONFIG.MAX_BYTE_SIZE * 1.37) {
-          compressedDataUrl = canvas.toDataURL('image/jpeg', 0.48);
+        if (compressedDataUrl.length > maxEncodedLen) {
+          compressedDataUrl = canvas.toDataURL('image/jpeg', 0.68);
+        }
+        if (compressedDataUrl.length > maxEncodedLen) {
+          compressedDataUrl = canvas.toDataURL('image/jpeg', 0.56);
         }
         resolve(compressedDataUrl);
       };
@@ -65,6 +69,10 @@ export function compressImageFile(
     reader.onerror = () => reject(new Error("Failed to read file."));
     reader.readAsDataURL(file);
   });
+}
+
+function maxByteLimitFor() {
+  return IMAGE_CONFIG.MAX_BYTE_SIZE;
 }
 
 /**
@@ -85,6 +93,9 @@ export async function saveInitialProfile(uid, data) {
     interests: Array.isArray(data.interests) ? data.interests.slice(0, 5) : [],
     bio: (data.bio || "Namaskaram! I'm using Telugu Connect.").trim().substring(0, 300),
     profilePicUrl,
+    photos: data.profilePicUrl ? [data.profilePicUrl] : [],
+    prompts: [],
+    isVerified: !!data.isVerified,
     online: true,
     lastActive: serverTimestamp()
   };
@@ -94,7 +105,7 @@ export async function saveInitialProfile(uid, data) {
 }
 
 /**
- * Updates profile details.
+ * Updates profile details cleanly with backward-compatible optional fields.
  */
 export async function updateProfile(uid, updates) {
   const cleanUpdates = {};
@@ -105,7 +116,31 @@ export async function updateProfile(uid, updates) {
   if (updates.chatTheme !== undefined) cleanUpdates.chatTheme = String(updates.chatTheme).substring(0, 120);
   if (updates.bio !== undefined) cleanUpdates.bio = updates.bio.trim().substring(0, 300);
   if (updates.interests) cleanUpdates.interests = updates.interests.slice(0, 5);
-  if (updates.profilePicUrl) cleanUpdates.profilePicUrl = updates.profilePicUrl;
+  if (Array.isArray(updates.photos)) {
+    cleanUpdates.photos = updates.photos.filter(Boolean).slice(0, 4);
+    if (cleanUpdates.photos.length > 0) {
+      cleanUpdates.profilePicUrl = cleanUpdates.photos[0];
+    }
+  }
+  if (updates.profilePicUrl && !cleanUpdates.profilePicUrl) {
+    cleanUpdates.profilePicUrl = updates.profilePicUrl;
+  }
+  if (Array.isArray(updates.prompts)) {
+    cleanUpdates.prompts = updates.prompts
+      .filter((p) => p && p.question && p.answer && p.answer.trim())
+      .slice(0, 2)
+      .map((p) => ({
+        question: String(p.question).trim().substring(0, 120),
+        answer: String(p.answer).trim().substring(0, 220)
+      }));
+  }
+  if (updates.voiceIntroUrl !== undefined) {
+    cleanUpdates.voiceIntroUrl = updates.voiceIntroUrl || '';
+    cleanUpdates.voiceIntroDuration = Number(updates.voiceIntroDuration) || 0;
+  }
+  if (updates.isVerified === true) {
+    cleanUpdates.isVerified = true;
+  }
 
   await setDoc(doc(db, "Users", uid), cleanUpdates, { merge: true });
   return cleanUpdates;

@@ -26,7 +26,7 @@ export function isAudioRecordingSupported() {
  * @param {Function} onTick - Callback called every second with elapsed seconds.
  * @param {Function} onMaxDuration - Callback triggered when max duration is reached.
  */
-export async function startRecording(onTick, onMaxDuration) {
+export async function startRecording(onTick, onMaxDuration, maxSeconds = CHAT_CONFIG.MAX_AUDIO_RECORD_SECONDS) {
   if (!isAudioRecordingSupported()) {
     throw new Error("Voice recording is not supported on this device/browser.");
   }
@@ -65,7 +65,7 @@ export async function startRecording(onTick, onMaxDuration) {
   recordingInterval = setInterval(() => {
     recordingSeconds++;
     if (onTick) onTick(recordingSeconds);
-    if (recordingSeconds >= CHAT_CONFIG.MAX_AUDIO_RECORD_SECONDS) {
+    if (recordingSeconds >= maxSeconds) {
       clearInterval(recordingInterval);
       if (onMaxDuration) onMaxDuration();
     }

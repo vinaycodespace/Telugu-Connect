@@ -2,7 +2,7 @@
 // Telugu Connect - Helper Utilities
 // =========================================================
 
-import { PRESENCE_CONFIG } from "./constants.js";
+import { PRESENCE_CONFIG, TELUGU_ICEBREAKERS, SHARED_INTEREST_ICEBREAKERS } from "./constants.js";
 
 // Audio Context Singleton for synthesized UI chimes
 let audioCtx = null;
@@ -209,6 +209,144 @@ export function isUserLiveActive(userData) {
   const lastDate = toDateObj(userData.lastActive);
   if (!lastDate) return false;
   return (Date.now() - lastDate.getTime()) <= PRESENCE_CONFIG.ONLINE_STALE_WINDOW_MS;
+}
+
+/**
+ * Returns granular activity indicator:
+ * - 'active': live on website right now (green dot: "Active now")
+ * - 'today': active earlier today (soft badge: "Active today")
+ * - 'offline': inactive longer than today
+ */
+export function getActivityStatus(userData) {
+  if (!userData) return { state: 'offline', label: 'Offline' };
+  if (isUserLiveActive(userData)) {
+    return { state: 'active', label: 'Active now' };
+  }
+  const lastDate = toDateObj(userData.lastActive);
+  if (lastDate) {
+    const diffMs = Date.now() - lastDate.getTime();
+    if (diffMs <= 24 * 60 * 60 * 1000) {
+      return { state: 'today', label: 'Active today' };
+    }
+    return { state: 'offline', label: formatLastSeen(userData.lastActive) };
+  }
+  return { state: 'offline', label: 'Offline' };
+}
+
+/**
+ * Computes profile completion percentage and actionable next step hint.
+ */
+export function calculateProfileCompletion(userData) {
+  if (!userData) return { percent: 0, hint: "Complete your profile to start matching!" };
+
+  let score = 0;
+  const missing = [];
+
+  const photos = Array.isArray(userData.photos) && userData.photos.length > 0
+    ? userData.photos
+    : (userData.profilePicUrl && !userData.profilePicUrl.startsWith('data:image/svg+xml') ? [userData.profilePicUrl] : []);
+
+  if (photos.length >= 1) {
+    score += 20;
+  } else {
+    missing.push("a profile photo");
+  }
+
+  if (photos.length >= 3) {
+    score += 15;
+  } else if (photos.length >= 1) {
+    score += 5;
+    missing.push(`${3 - photos.length} more photo${3 - photos.length > 1 ? 's' : ''}`);
+  }
+
+  if ((userData.bio || '').trim().length >= 15 && !userData.bio.startsWith("Namaskaram! I'm using")) {
+    score += 15;
+  } else {
+    missing.push("a custom bio");
+  }
+
+  if (Array.isArray(userData.interests) && userData.interests.length >= 2) {
+    score += 15;
+  } else {
+    missing.push("at least 2 interests");
+  }
+
+  if (Array.isArray(userData.prompts) && userData.prompts.some((p) => p && p.answer && p.answer.trim())) {
+    score += 15;
+  } else {
+    missing.push("a Telugu prompt");
+  }
+
+  if (userData.voiceIntroUrl) {
+    score += 20;
+  } else {
+    missing.push("a 15s voice intro");
+  }
+
+  const percent = Math.min(100, score);
+  const hint = percent === 100
+    ? "Your profile is 100% complete — looking great! ✨"
+    : `Profile ${percent}% complete — add ${missing.slice(0, 2).join(" or ")} to get more matches!`;
+
+  return { percent, hint, missing };
+}
+
+/**
+ * Generates 3 smart conversation starters tailored to shared interests, prompts, and city.
+ */
+export function getSmartIcebreakers(currentUser, targetUser) {
+  const suggestions = [];
+  const myInterests = new Set(currentUser?.interests || []);
+  const targetInterests = targetUser?.interests || [];
+  const shared = targetInterests.filter((tag) => myInterests.has(tag));
+
+  shared.forEach((tag) => {
+    if (SHARED_INTEREST_ICEBREAKERS[tag] && suggestions.length < 2) {
+      suggestions.push(SHARED_INTEREST_ICEBREAKERS[tag]);
+    }
+  });
+
+  if (Array.isArray(targetUser?.prompts)) {
+    const firstPrompt = targetUser.prompts.find((p) => p && p.question && p.answer);
+    if (firstPrompt && suggestions.length < 3) {
+      suggestions.push(`Loved your answer to "${firstPrompt.question}" — tell me more! 😄`);
+    }
+  }
+
+  if (targetUser?.city && suggestions.length < 3) {
+    suggestions.push(`Hey ${targetUser.name}! Best hangout spot in ${targetUser.city}? 📍`);
+  }
+
+  for (const fallback of TELUGU_ICEBREAKERS) {
+    if (suggestions.length >= 3) break;
+    if (!suggestions.includes(fallback)) suggestions.push(fallback);
+  }
+
+  return suggestions.slice(0, 3);
+}
+
+/**
+ * Shows a PWA / Web Notification when enabled and supported.
+ */
+export async function showWebNotification(title, body) {
+  try {
+    if (localStorage.getItem('tc_push_enabled') !== 'true') return;
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!document.hidden) return; // Only notify when user is away / backgrounded
+
+    if ('serviceWorker' in navigator) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg && typeof reg.showNotification === 'function') {
+        await reg.showNotification(title, {
+          body,
+          tag: 'telugu-connect-alert',
+          renotify: true
+        });
+        return;
+      }
+    }
+    new Notification(title, { body });
+  } catch (e) {}
 }
 
 // 6. Clipboard Helper

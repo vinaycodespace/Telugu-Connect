@@ -47,6 +47,14 @@ export function getChatId(uid1, uid2) {
   return uid1 < uid2 ? `${uid1}_${uid2}` : `${uid2}_${uid1}`;
 }
 
+function withTimeout(promise, ms = 8000, errorMessage = "Request timed out") {
+  let timer;
+  const timeoutPromise = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(new Error(errorMessage)), ms);
+  });
+  return Promise.race([promise, timeoutPromise]).finally(() => clearTimeout(timer));
+}
+
 /**
  * Sends a message (text, image, or voice note) with optional quoted reply.
  */
@@ -87,7 +95,6 @@ export async function sendMessage(
   await addDoc(collection(db, "Chats", chatId, "Messages"), payload);
   playMessageSentSound();
 
-  // Determine preview text for ChatListView
   let preview = sanitizedText;
   if (type === 'image') preview = "📷 Photo";
   else if (type === 'audio') preview = `🎙️ Voice note (${mediaDuration || 1}s)`;
@@ -155,7 +162,7 @@ export async function toggleEmojiReaction(chatId, messageId, myUid, emoji) {
 /**
  * Subscribes to live messages in a chat.
  */
-export function listenToMessages(chatId, currentUserId, onMessagesUpdate) {
+export function listenToMessages(chatId, currentUserId, onMessagesUpdate, onIncomingMessage) {
   const q = query(
     collection(db, "Chats", chatId, "Messages"),
     orderBy("timestamp", "asc")
@@ -165,7 +172,7 @@ export function listenToMessages(chatId, currentUserId, onMessagesUpdate) {
 
   const unsub = onSnapshot(q, (snapshot) => {
     const messages = [];
-    let hasIncoming = false;
+    let latestIncoming = null;
 
     snapshot.forEach((docSnap) => {
       const data = docSnap.data();
@@ -173,7 +180,7 @@ export function listenToMessages(chatId, currentUserId, onMessagesUpdate) {
 
       if (!isMe && data.status !== 'read') {
         updateDoc(docSnap.ref, { status: 'read' }).catch(() => {});
-        if (!initialLoad) hasIncoming = true;
+        if (!initialLoad) latestIncoming = data;
       }
 
       messages.push({
@@ -182,8 +189,9 @@ export function listenToMessages(chatId, currentUserId, onMessagesUpdate) {
       });
     });
 
-    if (hasIncoming) {
+    if (latestIncoming) {
       playMessageReceivedSound();
+      if (onIncomingMessage) onIncomingMessage(latestIncoming);
     }
 
     initialLoad = false;
@@ -203,7 +211,8 @@ export function listenToUserStatus(targetUid, onStatusChange) {
       const data = docSnap.data();
       onStatusChange({
         online: !!data.online,
-        lastActive: data.lastActive || null
+        lastActive: data.lastActive || null,
+        isVerified: !!data.isVerified
       });
     }
   });
@@ -244,27 +253,38 @@ export async function sendTypingSignal(chatId, myUid) {
 }
 
 /**
- * Fetches all matches for the current user along with last message metadata, sorted by recency.
+ * Fetches all matches for the current user along with last message metadata,
+ * guarded with a timeout and per-match settling so the Chats tab never hangs indefinitely.
  */
 export async function fetchUserMatches(myUid, blockedUids = []) {
-  try {
-    const q = query(collection(db, "Matches"), where("users", "array-contains", myUid));
-    const snap = await getDocs(q);
-    const blockedSet = new Set(blockedUids);
+  if (!myUid) throw new Error("Not signed in");
 
-    const matchPromises = snap.docs.map(async (matchDoc) => {
+  const q = query(collection(db, "Matches"), where("users", "array-contains", myUid));
+  const snap = await withTimeout(getDocs(q), 8500, "Connection timed out while loading matches");
+  const blockedSet = new Set(blockedUids);
+
+  if (snap.empty) return [];
+
+  const matchPromises = snap.docs.map(async (matchDoc) => {
+    try {
       const matchData = matchDoc.data();
-      const targetUid = matchData.users.find((id) => id !== myUid);
+      const targetUid = Array.isArray(matchData.users)
+        ? matchData.users.find((id) => id !== myUid)
+        : null;
 
       if (!targetUid || blockedSet.has(targetUid)) return null;
 
       const chatId = getChatId(myUid, targetUid);
-      const [targetSnap, chatMetaSnap] = await Promise.all([
-        getDoc(doc(db, "Users", targetUid)),
-        getDoc(doc(db, "Chats", chatId)).catch(() => null)
-      ]);
+      const [targetSnap, chatMetaSnap] = await withTimeout(
+        Promise.all([
+          getDoc(doc(db, "Users", targetUid)).catch(() => null),
+          getDoc(doc(db, "Chats", chatId)).catch(() => null)
+        ]),
+        6000,
+        "Match detail timed out"
+      );
 
-      if (!targetSnap.exists()) return null;
+      if (!targetSnap || !targetSnap.exists()) return null;
 
       const chatMeta = chatMetaSnap && chatMetaSnap.exists() ? chatMetaSnap.data() : {};
 
@@ -276,15 +296,19 @@ export async function fetchUserMatches(myUid, blockedUids = []) {
         lastMessageTime: chatMeta.lastMessageTime || matchData.timestamp || 0,
         lastSenderId: chatMeta.lastSenderId || null
       };
-    });
+    } catch (innerErr) {
+      console.warn("Skipping match due to fetch error:", innerErr);
+      return null;
+    }
+  });
 
-    const resolved = (await Promise.all(matchPromises)).filter(Boolean);
-    resolved.sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
-    return resolved;
-  } catch (err) {
-    console.error("Error fetching matches:", err);
-    return [];
-  }
+  const settled = await Promise.allSettled(matchPromises);
+  const resolved = settled
+    .filter((r) => r.status === 'fulfilled' && r.value)
+    .map((r) => r.value);
+
+  resolved.sort((a, b) => (b.lastMessageTime || 0) - (a.lastMessageTime || 0));
+  return resolved;
 }
 
 /**
@@ -299,6 +323,8 @@ export function listenToUnreadCount(chatId, myUid, targetUid, onCountChange) {
 
   const unsub = onSnapshot(q, (snapshot) => {
     onCountChange(snapshot.size);
+  }, () => {
+    onCountChange(0);
   });
 
   registerSubscription(`unread_${chatId}`, unsub);

@@ -208,13 +208,23 @@
 
   <!-- 5. Chat List Screen -->
   <div id="chat-list-screen" class="screen flex-col w-full bg-white dark:bg-gray-900 absolute inset-0 z-40" style="display: none;">
-    <div class="bg-[#075e54] dark:bg-[#202c33] text-white p-4 shadow-md flex items-center gap-4 z-10 sticky top-0 transition-colors shrink-0">
-      <button id="chat-list-back-btn" class="font-bold text-2xl active:scale-90 transition">&larr;</button>
-      <h1 class="text-xl font-bold flex-1">Your Matches</h1>
+    <div class="bg-[#075e54] dark:bg-[#202c33] text-white p-3.5 shadow-md z-10 sticky top-0 transition-colors shrink-0">
+      <div class="flex items-center gap-3 mb-2.5">
+        <button id="chat-list-back-btn" class="font-bold text-2xl active:scale-90 transition">&larr;</button>
+        <h1 class="text-xl font-bold flex-1">Chats &amp; Rooms</h1>
+      </div>
+      <div class="flex gap-1.5 bg-black/20 p-1 rounded-xl">
+        <button type="button" id="chats-tab-matches" class="flex-1 py-2 text-xs font-bold rounded-xl bg-white dark:bg-gray-800 text-[#075e54] dark:text-[#00a884] shadow-sm transition">
+          Matches 💌
+        </button>
+        <button type="button" id="chats-tab-rooms" class="flex-1 py-2 text-xs font-bold rounded-xl text-white/80 hover:text-white transition">
+          Rooms 💬
+        </button>
+      </div>
     </div>
 
-    <!-- Search Matches Input -->
-    <div class="p-3 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-100 dark:border-gray-800 shrink-0">
+    <!-- Search Matches / Rooms Input -->
+    <div id="chat-list-search-wrap" class="p-3 bg-gray-50 dark:bg-gray-800/60 border-b border-gray-100 dark:border-gray-800 shrink-0">
       <div class="relative flex items-center">
         <i class="fa-solid fa-magnifying-glass text-gray-400 absolute left-3.5 text-xs"></i>
         <input type="search" id="chat-list-search" placeholder="Search matches by name or city..." class="w-full bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-full pl-9 pr-4 py-2 text-sm outline-none focus:border-pink-500 dark:text-white transition">
@@ -232,6 +242,7 @@
       <button id="nav-chats-chats" class="relative flex flex-col items-center gap-0.5 text-[#075e54] dark:text-[#00a884] font-bold text-xs px-5 py-1">
         <i class="fa-solid fa-comment-dots text-lg"></i>
         <span>Chats</span>
+        <span id="nav-chats-unread-badge" class="hidden absolute top-0 right-3 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
       </button>
       <button id="nav-chats-profile" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
         <i class="fa-solid fa-user-gear text-lg"></i>
@@ -249,7 +260,10 @@
       <div id="chat-header-info" class="flex items-center gap-3 flex-1 cursor-pointer min-w-0">
         <div id="chat-header-pic" class="w-10 h-10 rounded-full bg-gray-300 bg-cover bg-center shadow-sm shrink-0"></div>
         <div class="flex-1 min-w-0">
-          <h1 id="chat-header-name" class="font-bold leading-tight truncate text-sm md:text-base">Chat</h1>
+          <h1 class="font-bold leading-tight truncate text-sm md:text-base flex items-center gap-1.5">
+            <span id="chat-header-name" class="truncate">Chat</span>
+            <i id="chat-header-verified" class="hidden fa-solid fa-circle-check text-sky-400 text-xs shrink-0" title="Verified Profile"></i>
+          </h1>
           <p id="chat-header-status" class="text-xs text-gray-200 font-medium h-4 truncate">Connecting...</p>
         </div>
       </div>
@@ -317,101 +331,216 @@
     </footer>
   </div>
 
+  <!-- 6b. Community Room Chat Screen -->
+  <div id="room-chat-screen" class="screen flex-col w-full bg-[#efeae2] dark:bg-gray-900 absolute inset-0 z-50" style="display: none;">
+    <header class="bg-[#075e54] dark:bg-[#202c33] text-white p-3.5 shadow-md flex items-center gap-3 z-10 shrink-0">
+      <button id="room-back-btn" class="font-bold text-2xl active:scale-90 transition mr-1">&larr;</button>
+      <div id="room-header-emoji" class="w-10 h-10 rounded-full bg-white/15 flex items-center justify-center text-xl shrink-0">💬</div>
+      <div class="flex-1 min-w-0">
+        <h1 id="room-header-name" class="font-bold leading-tight truncate text-sm md:text-base">Community Room</h1>
+        <p id="room-header-desc" class="text-xs text-gray-200 font-medium truncate">Telugu Hangout</p>
+      </div>
+    </header>
+
+    <div id="room-messages-container" class="flex-1 chat-bg p-3.5 flex flex-col gap-2.5 overflow-y-auto"></div>
+
+    <footer class="bg-[#f0f2f5] dark:bg-[#202c33] p-2.5 flex items-center gap-2 z-10 safe-bottom shrink-0 border-t border-gray-200 dark:border-gray-800">
+      <input type="text" id="room-msg-input" autocomplete="off" placeholder="Message this Telugu room..." class="flex-1 bg-white dark:bg-gray-800 text-gray-800 dark:text-white rounded-full px-4 py-2.5 text-sm outline-none border border-gray-200 dark:border-gray-700 focus:border-pink-500 transition">
+      <button type="button" id="room-send-btn" class="bg-gradient-to-r from-pink-500 to-orange-400 text-white rounded-full w-10 h-10 flex items-center justify-center font-bold shadow-md active:scale-90 shrink-0 transition">
+        <i class="fa-solid fa-paper-plane text-sm"></i>
+      </button>
+    </footer>
+  </div>
+
   <!-- 7. Settings Screen -->
-  <div id="settings-screen" class="screen flex-col w-full bg-gray-50 dark:bg-gray-900 overflow-y-auto absolute inset-0 z-40" style="display: none;">
-    <div class="bg-white dark:bg-gray-800 p-4 shadow-sm flex items-center gap-4 z-10 sticky top-0 border-b border-gray-100 dark:border-gray-700">
+  <div id="settings-screen" class="screen flex-col w-full bg-gray-50 dark:bg-gray-900 absolute inset-0 z-40" style="display: none;">
+    <div class="bg-white dark:bg-gray-800 p-4 shadow-sm flex items-center gap-4 z-10 shrink-0 border-b border-gray-100 dark:border-gray-700">
       <button id="settings-back-btn" class="text-pink-600 font-bold text-xl active:scale-90">&larr;</button>
-      <h1 class="text-xl font-bold text-gray-800 dark:text-white">Settings & Profile</h1>
+      <h1 class="text-xl font-bold text-gray-800 dark:text-white">Settings &amp; Profile</h1>
     </div>
 
-    <div class="p-6 flex flex-col items-center pb-24 max-w-md mx-auto w-full">
-      <!-- Android PWA Install Card (shown automatically when browser supports install prompt) -->
-      <div id="pwa-install-card" class="hidden w-full mb-6 bg-gradient-to-r from-pink-500 to-orange-400 text-white p-4 rounded-2xl shadow-lg flex items-center justify-between gap-3">
-        <div>
-          <h4 class="font-black text-sm">Install Telugu Connect App 📱</h4>
-          <p class="text-[11px] opacity-90">Add to your Android home screen for a native full-screen experience.</p>
+    <div class="flex-1 overflow-y-auto w-full">
+      <div class="p-5 flex flex-col items-center pb-8 max-w-md mx-auto w-full">
+        <!-- Android PWA Install Card (shown automatically when browser supports install prompt) -->
+        <div id="pwa-install-card" class="hidden w-full mb-5 bg-gradient-to-r from-pink-500 to-orange-400 text-white p-4 rounded-2xl shadow-lg flex items-center justify-between gap-3">
+          <div>
+            <h4 class="font-black text-sm">Install Telugu Connect App 📱</h4>
+            <p class="text-[11px] opacity-90">Add to your Android home screen for a native full-screen experience.</p>
+          </div>
+          <button id="pwa-install-btn" class="bg-white text-pink-600 font-extrabold text-xs px-3.5 py-2 rounded-xl shadow active:scale-95 transition shrink-0">
+            Install
+          </button>
         </div>
-        <button id="pwa-install-btn" class="bg-white text-pink-600 font-extrabold text-xs px-3.5 py-2 rounded-xl shadow active:scale-95 transition shrink-0">
-          Install
-        </button>
+
+        <!-- Profile Completion Meter -->
+        <div class="w-full bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700 mb-5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-black text-gray-700 dark:text-gray-200 uppercase tracking-wider">Profile Strength</span>
+            <span id="settings-completion-percent" class="text-xs font-black text-pink-500">0%</span>
+          </div>
+          <div class="w-full h-2.5 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+            <div id="settings-completion-bar" class="h-full bg-gradient-to-r from-pink-500 to-orange-400 rounded-full transition-all duration-300" style="width: 0%"></div>
+          </div>
+          <p id="settings-completion-hint" class="text-[11px] text-gray-500 dark:text-gray-400 mt-1.5 font-medium"></p>
+        </div>
+
+        <!-- Multi-Photo Grid (Up to 4 HD Photos) -->
+        <div class="w-full mb-5">
+          <div class="flex items-center justify-between mb-2">
+            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">Your Photos (Up to 4)</label>
+            <span class="text-[11px] text-gray-400">Tap slot to upload</span>
+          </div>
+          <div id="settings-photos-grid" class="grid grid-cols-4 gap-2.5"></div>
+          <input type="file" id="settings-photo-slot-input" accept="image/*" class="hidden">
+        </div>
+
+        <!-- Verified Badge Card -->
+        <div class="w-full bg-white dark:bg-gray-800 rounded-2xl p-3.5 shadow-sm border border-gray-100 dark:border-gray-700 mb-5 flex items-center justify-between gap-3">
+          <div class="min-w-0">
+            <p class="text-xs font-bold text-gray-500 uppercase tracking-wider">Profile Verification</p>
+            <div id="settings-verified-status" class="text-xs mt-0.5">Not verified yet</div>
+          </div>
+          <button type="button" id="settings-verify-email-btn" class="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-600 text-white text-xs font-bold shadow-sm active:scale-95 transition shrink-0">
+            Verify Email
+          </button>
+        </div>
+
+        <!-- 15-Second Voice Intro Card -->
+        <div class="w-full bg-white dark:bg-gray-800 rounded-2xl p-4 shadow-sm border border-gray-100 dark:border-gray-700 mb-5">
+          <div class="flex items-center justify-between mb-1">
+            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider">15-Second Voice Intro 🎙️</label>
+          </div>
+          <p id="settings-voice-status" class="text-[11px] text-gray-500 dark:text-gray-400 mb-3">Record a short 15-second voice greeting to stand out!</p>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" id="settings-voice-record-btn" class="flex-1 min-w-[130px] bg-pink-50 dark:bg-pink-950/40 text-pink-600 dark:text-pink-300 border border-pink-200 dark:border-pink-800 font-bold py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 active:scale-95 transition">
+              <i class="fa-solid fa-microphone"></i>
+              <span>Record 15s Intro</span>
+            </button>
+            <button type="button" id="settings-voice-play-btn" class="hidden bg-emerald-50 dark:bg-emerald-950/40 text-emerald-600 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-bold py-2 px-3 rounded-xl text-xs flex items-center gap-1.5 active:scale-95 transition">
+              <i class="fa-solid fa-play"></i>
+              <span>Play</span>
+            </button>
+            <button type="button" id="settings-voice-delete-btn" class="hidden bg-red-50 dark:bg-red-950/40 text-red-500 border border-red-200 dark:border-red-800 font-bold py-2 px-3 rounded-xl text-xs active:scale-95 transition" title="Delete voice intro">
+              <i class="fa-solid fa-trash-can"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="w-full space-y-3.5">
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Display Name</label>
+            <input type="text" id="edit-name" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="Name">
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">City</label>
+            <input type="text" id="edit-city" list="telugu-cities-list" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="City">
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Looking For</label>
+            <select id="edit-looking-for" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500"></select>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Bio</label>
+            <textarea id="edit-bio" rows="3" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500 resize-none" placeholder="Tell something about you..."></textarea>
+          </div>
+
+          <!-- Telugu Profile Prompts -->
+          <div class="bg-white dark:bg-gray-800 rounded-2xl p-3.5 border border-gray-100 dark:border-gray-700 space-y-3">
+            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block">Telugu Profile Prompts</label>
+            <div class="space-y-1.5">
+              <select id="edit-prompt-1-q" class="w-full border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-xl p-2 text-xs font-semibold outline-none focus:border-pink-500"></select>
+              <input type="text" id="edit-prompt-1-a" maxlength="160" placeholder="Your answer (Prompt 1)..." class="w-full border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-xl p-2.5 text-xs outline-none focus:border-pink-500">
+            </div>
+            <div class="space-y-1.5">
+              <select id="edit-prompt-2-q" class="w-full border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-xl p-2 text-xs font-semibold outline-none focus:border-pink-500"></select>
+              <input type="text" id="edit-prompt-2-a" maxlength="160" placeholder="Your answer (Prompt 2)..." class="w-full border border-gray-200 dark:border-gray-700 dark:bg-gray-900 dark:text-white rounded-xl p-2.5 text-xs outline-none focus:border-pink-500">
+            </div>
+          </div>
+
+          <div>
+            <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Your Interests (up to 5)</label>
+            <div id="settings-interests-picker" class="flex flex-wrap gap-1.5 p-1 max-h-36 overflow-y-auto"></div>
+          </div>
+
+          <button id="update-profile-btn" class="w-full bg-pink-500 text-white font-bold py-3.5 mt-2 rounded-xl hover:bg-pink-600 shadow-lg active:scale-95 transition text-sm">
+            Update Profile
+          </button>
+
+          <p id="settings-save-status" class="hidden w-full text-xs font-bold px-3.5 py-2.5 rounded-xl text-center transition"></p>
+
+          <button id="settings-chat-theme-btn" type="button" class="w-full bg-gradient-to-r from-violet-500 via-pink-500 to-orange-400 text-white font-bold py-3.5 rounded-xl shadow-md active:scale-95 transition text-sm flex items-center justify-center gap-2">
+            <i class="fa-solid fa-palette"></i>
+            <span>Customize Chat Theme</span>
+          </button>
+
+          <!-- PWA Push Notifications -->
+          <div class="w-full bg-white dark:bg-gray-800 rounded-2xl p-3.5 shadow-sm border border-gray-100 dark:border-gray-700 flex items-center justify-between gap-3">
+            <div class="min-w-0">
+              <p class="text-xs font-bold text-gray-700 dark:text-gray-200">Match &amp; Chat Alerts 🔔</p>
+              <p id="settings-push-status" class="text-[11px] text-gray-500 dark:text-gray-400 mt-0.5">Turn on alerts for matches &amp; messages.</p>
+            </div>
+            <button type="button" id="settings-push-toggle" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-pink-500 text-white shadow-sm active:scale-95 transition shrink-0">
+              Enable Alerts
+            </button>
+          </div>
+        </div>
+
+        <!-- Blocked Users Section -->
+        <div class="w-full mt-8 border-t border-gray-200 dark:border-gray-700 pt-6">
+          <h3 class="text-base font-bold text-gray-800 dark:text-white mb-3">Blocked Users 🚫</h3>
+          <div id="blocked-users-list" class="space-y-2.5 max-h-48 overflow-y-auto">
+            <p class="text-xs text-gray-400">Loading...</p>
+          </div>
+        </div>
+
+        <!-- Account Actions -->
+        <div class="w-full mt-6 space-y-3">
+          <button id="settings-logout-btn" class="w-full border-2 border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold py-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 active:scale-95 transition text-sm">
+            Logout
+          </button>
+          <button id="settings-delete-btn" class="w-full bg-red-50 dark:bg-red-950/30 border-2 border-red-500 text-red-500 font-bold py-3 rounded-xl hover:bg-red-500 hover:text-white transition active:scale-95 text-sm">
+            Delete Account 🗑️
+          </button>
+        </div>
+
+        <!-- Developer Credits -->
+        <div class="w-full mt-10 border-t border-gray-200 dark:border-gray-700 pt-6 text-center select-none">
+          <p class="text-xs font-bold text-gray-400 tracking-widest uppercase">Developed By</p>
+          <h4 class="text-lg font-black text-pink-500 dark:text-pink-400 mt-1">
+            GUMMULA VINAY (heart hijacker)
+            <span class="text-xs font-medium text-gray-500 dark:text-gray-400 block mt-0.5">(@asthetic_coder)</span>
+          </h4>
+
+          <div class="flex justify-center gap-6 mt-4 text-xl">
+            <a href="https://github.com/Vinayvs0143" target="_blank" rel="noopener noreferrer" class="text-gray-800 dark:text-white hover:text-pink-500 transition-colors" title="GitHub"><i class="fa-brands fa-github"></i></a>
+            <a href="https://www.instagram.com/_heart_hijacker_0143_?igsh=N3UxdXZuNDNyMGE1" target="_blank" rel="noopener noreferrer" class="text-pink-500 hover:scale-110 transition-transform" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
+            <a href="mailto:vinaygummula71@gmail.com" class="text-red-500 hover:text-pink-500 transition-colors" title="Email"><i class="fa-solid fa-envelope"></i></a>
+            <a href="https://www.linkedin.com/in/vinay-gummula-89684630a?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-pink-500 transition-colors" title="LinkedIn"><i class="fa-brands fa-linkedin"></i></a>
+          </div>
+          <p class="text-[11px] text-gray-400 mt-4 font-semibold tracking-wider">© 2026 Telugu Connect. All Rights Reserved.</p>
+        </div>
       </div>
-
-      <div id="edit-pic-preview" class="w-32 h-32 rounded-full bg-gray-200 dark:bg-gray-700 border-4 border-pink-500 bg-cover bg-center mb-5 flex items-center justify-center overflow-hidden relative shadow-lg cursor-pointer">
-        <span class="text-xs text-gray-800 font-bold bg-white/80 px-2.5 py-1 rounded-md z-0 pointer-events-none">Change Photo</span>
-        <input type="file" id="edit-pic-file" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer z-10">
-      </div>
-      
-      <div class="w-full space-y-3.5">
-        <div>
-          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Display Name</label>
-          <input type="text" id="edit-name" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="Name">
-        </div>
-
-        <div>
-          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">City</label>
-          <input type="text" id="edit-city" list="telugu-cities-list" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500" placeholder="City">
-        </div>
-
-        <div>
-          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Looking For</label>
-          <select id="edit-looking-for" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500"></select>
-        </div>
-
-        <div>
-          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1">Bio</label>
-          <textarea id="edit-bio" rows="3" class="w-full border-2 border-gray-100 dark:border-gray-700 dark:bg-gray-800 dark:text-white rounded-xl p-3 text-sm outline-none focus:border-pink-500 resize-none" placeholder="Tell something about you..."></textarea>
-        </div>
-
-        <div>
-          <label class="text-xs font-bold text-gray-500 uppercase tracking-wider block mb-1.5">Your Interests (up to 5)</label>
-          <div id="settings-interests-picker" class="flex flex-wrap gap-1.5 p-1 max-h-36 overflow-y-auto"></div>
-        </div>
-
-        <button id="update-profile-btn" class="w-full bg-pink-500 text-white font-bold py-3.5 mt-2 rounded-xl hover:bg-pink-600 shadow-lg active:scale-95 transition text-sm">
-          Update Profile
-        </button>
-
-        <button id="settings-chat-theme-btn" type="button" class="w-full bg-gradient-to-r from-violet-500 via-pink-500 to-orange-400 text-white font-bold py-3.5 rounded-xl shadow-md active:scale-95 transition text-sm flex items-center justify-center gap-2">
-          <i class="fa-solid fa-palette"></i>
-          <span>Customize Chat Theme</span>
-        </button>
-      </div>
-      
-      <!-- Blocked Users Section -->
-      <div class="w-full mt-8 border-t border-gray-200 dark:border-gray-700 pt-6">
-        <h3 class="text-base font-bold text-gray-800 dark:text-white mb-3">Blocked Users 🚫</h3>
-        <div id="blocked-users-list" class="space-y-2.5 max-h-48 overflow-y-auto">
-          <p class="text-xs text-gray-400">Loading...</p>
-        </div>
-      </div>
-      
-      <!-- Account Actions -->
-      <div class="w-full mt-6 space-y-3">
-        <button id="settings-logout-btn" class="w-full border-2 border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 font-bold py-3 rounded-xl hover:bg-gray-100 dark:hover:bg-gray-800 active:scale-95 transition text-sm">
-          Logout
-        </button>
-        <button id="settings-delete-btn" class="w-full bg-red-50 dark:bg-red-950/30 border-2 border-red-500 text-red-500 font-bold py-3 rounded-xl hover:bg-red-500 hover:text-white transition active:scale-95 text-sm">
-          Delete Account 🗑️
-        </button>
-      </div>
-      
-      <!-- Developer Credits -->
-      <div class="w-full mt-10 border-t border-gray-200 dark:border-gray-700 pt-6 text-center select-none">
-        <p class="text-xs font-bold text-gray-400 tracking-widest uppercase">Developed By</p>
-        <h4 class="text-lg font-black text-pink-500 dark:text-pink-400 mt-1">
-          GUMMULA VINAY (heart hijacker)
-          <span class="text-xs font-medium text-gray-500 dark:text-gray-400 block mt-0.5">(@asthetic_coder)</span>
-        </h4>
-        
-        <div class="flex justify-center gap-6 mt-4 text-xl">
-          <a href="https://github.com/Vinayvs0143" target="_blank" rel="noopener noreferrer" class="text-gray-800 dark:text-white hover:text-pink-500 transition-colors" title="GitHub"><i class="fa-brands fa-github"></i></a>
-          <a href="https://www.instagram.com/_heart_hijacker_0143_?igsh=N3UxdXZuNDNyMGE1" target="_blank" rel="noopener noreferrer" class="text-pink-500 hover:scale-110 transition-transform" title="Instagram"><i class="fa-brands fa-instagram"></i></a>
-          <a href="mailto:vinaygummula71@gmail.com" class="text-red-500 hover:text-pink-500 transition-colors" title="Email"><i class="fa-solid fa-envelope"></i></a>
-          <a href="https://www.linkedin.com/in/vinay-gummula-89684630a?utm_source=share_via&utm_content=profile&utm_medium=member_android" target="_blank" rel="noopener noreferrer" class="text-blue-600 hover:text-pink-500 transition-colors" title="LinkedIn"><i class="fa-brands fa-linkedin"></i></a>
-        </div>
-        <p class="text-[11px] text-gray-400 mt-4 font-semibold tracking-wider">© 2026 Telugu Connect. All Rights Reserved.</p>
-      </div>        
     </div>
+
+    <!-- Persistent Bottom Navigation Bar on Profile / Settings -->
+    <nav class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex justify-around items-center pt-2 safe-bottom z-20 shrink-0 shadow-inner">
+      <button id="nav-settings-discover" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+        <i class="fa-solid fa-fire text-lg"></i>
+        <span>Discover</span>
+      </button>
+      <button id="nav-settings-chats" class="relative flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+        <i class="fa-solid fa-comment-dots text-lg"></i>
+        <span>Chats</span>
+        <span id="nav-settings-unread-badge" class="hidden absolute top-0 right-3 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
+      </button>
+      <button id="nav-settings-profile" class="flex flex-col items-center gap-0.5 text-pink-500 font-bold text-xs px-5 py-1">
+        <i class="fa-solid fa-user-gear text-lg"></i>
+        <span>Profile</span>
+      </button>
+    </nav>
   </div>
 
   <!-- Modal: Discovery Filters -->
@@ -490,7 +619,10 @@
         <i class="fa-solid fa-xmark"></i>
       </button>
       
-      <div id="modal-user-pic" class="w-full h-72 bg-cover bg-center relative"></div>
+      <div class="relative w-full h-80 bg-gray-900">
+        <img id="modal-user-pic" src="" alt="Profile Photo" class="w-full h-full object-cover" />
+      </div>
+      <div id="modal-user-photos-strip" class="hidden flex items-center gap-2 px-5 pt-3 overflow-x-auto"></div>
       
       <div class="p-6 space-y-3.5">
         <div>
@@ -507,9 +639,21 @@
           <span id="modal-user-city"></span>
         </div>
 
+        <div id="modal-user-voice-wrap" class="hidden">
+          <button type="button" id="modal-user-voice-btn" class="w-full bg-pink-50 dark:bg-pink-950/40 text-pink-600 dark:text-pink-300 border border-pink-200 dark:border-pink-800 font-bold py-2.5 px-3 rounded-xl text-xs flex items-center justify-center gap-2 active:scale-95 transition">
+            <i class="fa-solid fa-play"></i>
+            <span>Listen to Voice Intro</span>
+          </button>
+        </div>
+
         <div>
           <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-1.5">Interests</h4>
           <div id="modal-user-interests" class="flex flex-wrap gap-1.5"></div>
+        </div>
+
+        <div id="modal-user-prompts-wrap" class="hidden border-t border-gray-100 dark:border-gray-700 pt-3">
+          <h4 class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">Prompts</h4>
+          <div id="modal-user-prompts" class="space-y-2"></div>
         </div>
 
         <div class="border-t border-gray-100 dark:border-gray-700 pt-3">

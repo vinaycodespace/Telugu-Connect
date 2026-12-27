@@ -9,6 +9,7 @@ import {
   signInWithEmailAndPassword,
   createUserWithEmailAndPassword,
   sendPasswordResetEmail,
+  sendEmailVerification,
   EmailAuthProvider,
   reauthenticateWithCredential,
   reauthenticateWithPopup,
@@ -30,6 +31,21 @@ export function getUserAuthProviders() {
 
 export function getCurrentAuthEmail() {
   return auth.currentUser?.email || '';
+}
+
+export function isCurrentAuthEmailVerified() {
+  return !!auth.currentUser?.emailVerified;
+}
+
+export async function sendUserEmailVerification() {
+  if (!auth.currentUser) throw new Error("No active session.");
+  await sendEmailVerification(auth.currentUser);
+}
+
+export async function refreshAuthUserVerified() {
+  if (!auth.currentUser) return false;
+  await auth.currentUser.reload();
+  return !!auth.currentUser.emailVerified;
 }
 
 export async function loginWithGoogle() {

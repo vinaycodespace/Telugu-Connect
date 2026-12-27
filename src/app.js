@@ -9,7 +9,8 @@ import {
   signUpWithEmail,
   resetUserPassword,
   logoutUser,
-  deleteUserAccount
+  deleteUserAccount,
+  isCurrentAuthEmailVerified
 } from "./services/authService.js";
 import {
   getUserProfile,
@@ -28,15 +29,24 @@ import {
 } from "./services/discoverService.js";
 import { fetchBlockedUids, blockUser, reportUser } from "./services/safetyService.js";
 import { unsubscribeAllChatListeners } from "./services/chatService.js";
+import { getTodaysPoll, fetchPollState } from "./services/pollService.js";
 import { SwipeDeck } from "./components/SwipeDeck.js";
 import { ChatView } from "./components/ChatView.js";
 import { ChatListView } from "./components/ChatListView.js";
+import { RoomChatView } from "./components/RoomChatView.js";
+import { renderPollCardHtml, bindPollCardEvents } from "./components/PollCard.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { MatchModal } from "./components/MatchModal.js";
 import { SettingsView } from "./components/SettingsView.js";
 import { FilterModal } from "./components/FilterModal.js";
 import { ChatThemeModal } from "./components/ChatThemeModal.js";
-import { escapeHtml, sanitizeImageUrl, showToast, triggerHaptic } from "./utils/helpers.js";
+import {
+  escapeHtml,
+  sanitizeImageUrl,
+  showToast,
+  triggerHaptic,
+  showWebNotification
+} from "./utils/helpers.js";
 import { INTEREST_TAGS, TELUGU_CITIES, LOOKING_FOR_OPTIONS } from "./utils/constants.js";
 
 class TeluguConnectApp {
@@ -51,6 +61,11 @@ class TeluguConnectApp {
     this.pendingSetupPhoto = null;
     this.setupSelectedInterests = new Set();
     this.deferredInstallPrompt = null;
+
+    this.todaysPoll = getTodaysPoll();
+    this.dailyPollState = null;
+    this.swipesSincePoll = 0;
+    this.pollInterstitialActive = false;
 
     this.init();
   }
@@ -205,19 +220,32 @@ class TeluguConnectApp {
       onSelectChat: ({ targetProfile }) => {
         this.openChatWithUser(targetProfile);
       },
+      onSelectRoom: (room) => {
+        this.openRoomChat(room);
+      },
       onBack: () => {
         this.switchScreen('home-screen', false);
       },
       onTotalUnreadChange: (total) => {
-        const badge = document.getElementById('nav-unread-badge');
-        if (badge) {
+        const badgeIds = ['nav-unread-badge', 'nav-chats-unread-badge', 'nav-settings-unread-badge'];
+        badgeIds.forEach((id) => {
+          const badge = document.getElementById(id);
+          if (!badge) return;
           if (total > 0) {
             badge.textContent = total > 99 ? '99+' : total;
             badge.classList.remove('hidden');
           } else {
             badge.classList.add('hidden');
           }
-        }
+        });
+      }
+    });
+
+    this.roomChatView = new RoomChatView({
+      onBack: () => {
+        unsubscribeAllChatListeners();
+        this.switchScreen('chat-list-screen', false);
+        this.chatListView.load(this.currentUser, this.blockedUids);
       }
     });
 
@@ -273,14 +301,17 @@ class TeluguConnectApp {
     if (filterBtn) filterBtn.onclick = () => this.filterModal.open();
 
     const goHome = () => {
+      if (this.currentScreen === 'home-screen') return;
       this.chatListView.cleanup();
       this.switchScreen('home-screen', false);
     };
     const goChats = () => {
+      if (this.currentScreen === 'chat-list-screen') return;
       this.switchScreen('chat-list-screen');
       this.chatListView.load(this.currentUser, this.blockedUids);
     };
     const goSettings = () => {
+      if (this.currentScreen === 'settings-screen') return;
       this.settingsView.load(this.currentUser);
       this.switchScreen('settings-screen');
     };
@@ -294,6 +325,11 @@ class TeluguConnectApp {
     document.getElementById('nav-chats-discover')?.addEventListener('click', goHome);
     document.getElementById('nav-chats-chats')?.addEventListener('click', goChats);
     document.getElementById('nav-chats-profile')?.addEventListener('click', goSettings);
+
+    // Persistent Bottom Nav on Profile / Settings
+    document.getElementById('nav-settings-discover')?.addEventListener('click', goHome);
+    document.getElementById('nav-settings-chats')?.addEventListener('click', goChats);
+    document.getElementById('nav-settings-profile')?.addEventListener('click', goSettings);
 
     const chatListBackBtn = document.getElementById('chat-list-back-btn');
     if (chatListBackBtn) chatListBackBtn.onclick = goHome;
@@ -368,6 +404,8 @@ class TeluguConnectApp {
       // 2. Navigate back between screens
       if (this.currentScreen === 'chat-screen') {
         this.chatView.close();
+      } else if (this.currentScreen === 'room-chat-screen') {
+        this.roomChatView.close();
       } else if (this.currentScreen === 'chat-list-screen' || this.currentScreen === 'settings-screen') {
         this.chatListView.cleanup();
         this.switchScreen('home-screen', false);
@@ -620,13 +658,15 @@ class TeluguConnectApp {
             city,
             lookingFor,
             interests: Array.from(this.setupSelectedInterests),
-            profilePicUrl: this.pendingSetupPhoto || this.authPhotoUrl || ''
+            profilePicUrl: this.pendingSetupPhoto || this.authPhotoUrl || '',
+            isVerified: isCurrentAuthEmailVerified()
           });
 
           this.currentUser = profile;
           startPresenceHeartbeat(() => this.currentUser?.uid || null);
           showToast(`Welcome to Telugu Connect, ${profile.name}!`);
           this.switchScreen('home-screen', false);
+          this.loadDailyPollState();
           this.loadDiscoverFeed();
         } catch (e) {
           showToast(e.message || "Failed to save profile", "error");
@@ -681,10 +721,14 @@ class TeluguConnectApp {
           if (lastSaved === 'chat-list-screen') {
             this.switchScreen('chat-list-screen', false);
             this.chatListView.load(this.currentUser, this.blockedUids);
+          } else if (lastSaved === 'settings-screen') {
+            this.settingsView.load(this.currentUser);
+            this.switchScreen('settings-screen', false);
           } else {
             this.switchScreen('home-screen', false);
           }
 
+          this.loadDailyPollState();
           this.loadDiscoverFeed();
           this.refreshIncomingLikesBadge();
         } catch (err) {
@@ -713,23 +757,57 @@ class TeluguConnectApp {
     }
   }
 
+  async loadDailyPollState() {
+    try {
+      this.todaysPoll = getTodaysPoll();
+      this.dailyPollState = await fetchPollState(this.todaysPoll.dateKey, this.currentUser?.uid);
+      if (this.currentFeedIndex >= this.feedProfiles.length || this.pollInterstitialActive) {
+        this.renderCurrentCard();
+      }
+    } catch (e) {}
+  }
+
   async loadDiscoverFeed() {
     if (!this.currentUser) return;
 
-    const filters = this.filterModal ? this.filterModal.getFilters() : undefined;
-    this.feedProfiles = await fetchDiscoveryProfiles(
-      this.currentUser,
-      this.blockedUids,
-      this.swipedUids,
-      filters
-    );
-    this.currentFeedIndex = 0;
-    this.renderCurrentCard();
+    this.swipeDeck.renderLoading();
+    try {
+      const filters = this.filterModal ? this.filterModal.getFilters() : undefined;
+      this.feedProfiles = await fetchDiscoveryProfiles(
+        this.currentUser,
+        this.blockedUids,
+        this.swipedUids,
+        filters
+      );
+      this.currentFeedIndex = 0;
+      this.pollInterstitialActive = false;
+      this.renderCurrentCard();
+    } catch (err) {
+      console.error("Failed loading discover feed:", err);
+      this.feedProfiles = [];
+      this.currentFeedIndex = 0;
+      this.renderCurrentCard();
+      showToast("Could not refresh profiles right now", "error");
+    }
   }
 
   renderCurrentCard() {
-    if (this.currentFeedIndex >= this.feedProfiles.length) {
-      this.swipeDeck.render(null);
+    const pollHtml = renderPollCardHtml(this.todaysPoll, this.dailyPollState);
+    const bindPollFn = () => {
+      const container = document.getElementById('feed-container');
+      bindPollCardEvents(container, this.todaysPoll, this.currentUser?.uid, (nextState) => {
+        this.dailyPollState = nextState;
+        this.renderCurrentCard();
+      });
+    };
+
+    if (this.pollInterstitialActive && this.currentFeedIndex < this.feedProfiles.length) {
+      this.swipeDeck.renderPollInterstitial(pollHtml, bindPollFn, () => {
+        this.pollInterstitialActive = false;
+        this.renderCurrentCard();
+      });
+    } else if (this.currentFeedIndex >= this.feedProfiles.length) {
+      this.swipeDeck.renderEmpty(pollHtml, bindPollFn);
     } else {
       this.swipeDeck.render(this.feedProfiles[this.currentFeedIndex]);
     }
@@ -738,6 +816,15 @@ class TeluguConnectApp {
 
   advanceFeed() {
     this.currentFeedIndex++;
+    this.swipesSincePoll++;
+    if (
+      this.currentFeedIndex < this.feedProfiles.length &&
+      this.swipesSincePoll >= 4 &&
+      !this.dailyPollState?.userVote
+    ) {
+      this.swipesSincePoll = 0;
+      this.pollInterstitialActive = true;
+    }
     this.renderCurrentCard();
   }
 
@@ -753,6 +840,7 @@ class TeluguConnectApp {
       this.refreshIncomingLikesBadge();
 
       if (isMatch) {
+        showWebNotification("It's a Match! 💖", `You and ${matchedProfile.name} liked each other!`);
         this.matchModal.show(this.currentUser, matchedProfile);
       } else {
         if (actionType === 'superlike') {
@@ -775,6 +863,7 @@ class TeluguConnectApp {
       await undoSwipe(this.currentUser.uid, last.profile.uid);
     } catch (e) {}
 
+    this.pollInterstitialActive = false;
     this.currentFeedIndex = last.index;
     this.renderCurrentCard();
     showToast(`Rewound ${last.profile.name}`);
@@ -788,6 +877,13 @@ class TeluguConnectApp {
 
     this.switchScreen('chat-screen');
     this.chatView.open(this.currentUser, targetProfile, chatId);
+  }
+
+  openRoomChat(room) {
+    if (!this.currentUser || !room) return;
+    unsubscribeAllChatListeners();
+    this.switchScreen('room-chat-screen');
+    this.roomChatView.open(this.currentUser, room);
   }
 }
 

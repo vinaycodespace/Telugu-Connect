@@ -13,14 +13,20 @@ A modernized, Android-friendly Progressive Web App (PWA) designed for Telugu you
 - **Super Connect (⭐)** & **Incoming Likes Pill** (`💖 X liked you`).
 - **Looking For Badges**: Tag your intent (`Dating 💖`, `New Friends 🤝`, `Coffee & Vibes ☕`, `Networking 💼`, `Casual Chat 💬`).
 
-### 2. 💬 Upgraded WhatsApp-Style Chat
-- **Quoted Replies**: Reply directly to any specific message with a quoted snippet and dismissible reply bar.
-- **Message Action Bottom Sheet**: Tap `⋮`, right-click, or long-press any message to **React**, **Reply**, **Copy Text**, **Edit (2-minute window)**, or **Unsend / Delete**.
-- **Date Separator Pills**: Clean `Today`, `Yesterday`, and date group dividers.
-- **One-Tap Telugu Icebreakers**: Quick conversation starters when opening a new match (`"Namaskaram! Ela unnav? 👋"`, `"Best Biryani spot in your city? 🍗"`, etc.).
-- **Voice Notes (`MediaRecorder`)**: Record up to 45s voice notes at compact 16kbps Opus bitrate with live timer, auto-send at max duration, and in-chat playback bar.
-- **In-Chat Image Sharing & Lightbox**: Canvas-compressed photo sharing with full-screen lightbox viewer.
-- **Matches Search & Recent Previews**: Search matches by name/city, view last message previews/times, and see live unread counts.
+### 2. 💬 Upgraded WhatsApp-Style Chat & Community Rooms
+- **Theme Studio (`ChatThemeModal`)**: 8 custom chat backgrounds, custom bubble accent palettes, sharp/rounded bubble styles, and custom wallpaper image uploads (per-chat or global).
+- **Community Hangout Rooms**: Switch between `Matches 💌` and `Rooms 💬` in the Chats tab to join group chats like *Hyderabad Techies*, *Tollywood Adda*, and *USA Telugu NRIs*.
+- **Quoted Replies & Message Action Sheet**: Reply directly to any message or tap `⋮`/long-press to **React**, **Reply**, **Copy**, **Edit (2-min window)**, or **Unsend**.
+- **Smart Interest-Based Match Icebreakers**: Dynamic one-tap conversation starters generated from shared interests, prompts, or city.
+- **Voice Notes & 15s Voice Intros (`MediaRecorder`)**: Record 15s profile voice intros in Settings (playable on swipe cards and profile modals) and up to 45s voice notes in chat.
+- **In-Chat Image Sharing & Lightbox**: High-res canvas compression (`720x900`) with crisp `object-cover` swipe card multi-photo carousels (up to 4 photos).
+
+### 3. ✨ Profile Depth, Verification & Daily Engagement
+- **Telugu Profile Prompts**: Up to 2 customizable prompts viewable on card expansion.
+- **Profile Completion Meter & Verified Badge**: Live profile strength bar (`0–100%`) plus email verification (`Verified ✓`) badge across cards, profiles, and chat headers.
+- **Daily Telugu Icebreaker Polls**: Interactive `"This or That"` community poll cards on Discover swipe breaks and empty-feed states with live percentage bars.
+- **Granular Online / Activity Indicators**: Live active status heartbeat (`Active now` green dot / `Active today`) plus persistent bottom navigation across `Discover`, `Chats`, and `Profile`.
+- **Opt-In PWA Notifications**: Alert toggle in Settings for new matches and incoming messages when the app is backgrounded.
 
 ### 3. 📱 Android-First Mobile PWA Polish
 - **Hardware Back Button (`popstate`) Support**: Pressing Back closes open modals first and steps back cleanly from Chat -> Matches -> Discover.
@@ -39,35 +45,40 @@ A modernized, Android-friendly Progressive Web App (PWA) designed for Telugu you
 
 ```
 telugu-connect/
-├── index.html                  # Root entrypoint, modals, bottom nav, PWA tags
+├── index.html                  # Root entrypoint, modals, rooms, persistent bottom nav, PWA tags
 ├── manifest.json               # Web App Manifest for Android/iOS installability
-├── service-worker.js           # Offline shell caching (v2)
-├── firestore.rules             # Audited Firestore security rules
+├── service-worker.js           # Offline shell caching (v6)
+├── firestore.rules             # Audited Firestore security rules (Users, Polls, Rooms, Chats)
 ├── README.md                   # Documentation
 ├── styles/
-│   └── main.css                # Animations, WhatsApp wallpaper, bottom sheet, safe area
+│   └── main.css                # Animations, themeable chat wallpapers, bottom sheet, safe area
 └── src/
-    ├── app.js                  # Application coordinator & Android back-nav handler
+    ├── app.js                  # Application coordinator, daily polls, rooms & Android back-nav handler
     ├── config/
     │   └── firebase.js         # Firebase 10 SDK configuration
     ├── utils/
-    │   ├── constants.js        # Telugu cities, interest tags, icebreakers, limits
-    │   └── helpers.js          # Web Audio synth, URI-safe SVG avatars, date formatters
+    │   ├── constants.js        # Telugu cities, interest tags, prompts, daily polls, rooms, themes
+    │   └── helpers.js          # Activity status, completion meter, smart icebreakers, push helper
     ├── services/
-    │   ├── authService.js      # Google & Email auth, logout, account deletion
-    │   ├── profileService.js   # Canvas image compression & profile CRUD
+    │   ├── authService.js      # Google & Email auth, email verification, reauth account deletion
+    │   ├── profileService.js   # HD canvas image compression (720x900) & multi-photo profile CRUD
     │   ├── discoverService.js  # Filtered & ranked discovery, undo, incoming likes
-    │   ├── chatService.js      # Real-time messages, replies, unsend, reactions, previews
-    │   ├── audioService.js     # Compact bitrate MediaRecorder & playback controller
+    │   ├── chatService.js      # Timeout-guarded matches fetch, real-time messages & previews
+    │   ├── pollService.js      # Daily Telugu icebreaker poll voting & fallback state
+    │   ├── roomService.js      # Community hangout room real-time group messaging
+    │   ├── audioService.js     # Compact bitrate MediaRecorder (15s intros & 45s chat voice notes)
     │   └── safetyService.js    # Word-boundary profanity filter, blocking & reporting
     └── components/
-        ├── SwipeDeck.js        # Card deck with shared-interest badges, Super Connect, Rewind
-        ├── ChatView.js         # Chat view with bottom action sheet, replies, voice, photos
-        ├── ChatListView.js     # Searchable matches inbox with last-message previews
+        ├── SwipeDeck.js        # Multi-photo HD carousel deck, voice intro, verified badge & poll cards
+        ├── ChatView.js         # Themeable chat view with smart icebreakers, replies, voice & photos
+        ├── ChatListView.js     # Matches & Community Rooms tabs, unread badges & timeout error UI
+        ├── RoomChatView.js     # Community hangout room group chat UI
+        ├── PollCard.js         # Interactive Daily Telugu Poll card renderer & vote binder
+        ├── ChatThemeModal.js   # Chat Theme Studio (presets, accents, bubble styles, custom wallpaper)
         ├── FilterModal.js      # City, age range & gender filter modal
-        ├── ProfileModal.js     # Detailed profile inspector with online/last-seen status
+        ├── ProfileModal.js     # Detailed multi-photo profile inspector, prompts & voice intro
         ├── MatchModal.js       # Mutual match celebration overlay
-        └── SettingsView.js     # Profile editing, city autocomplete, blocked list & PWA install
+        └── SettingsView.js     # Profile completion meter, 4-photo grid, 15s voice, prompts & alerts
 ```
 
 ---

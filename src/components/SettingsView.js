@@ -1,12 +1,31 @@
 // =========================================================
-// Telugu Connect - Settings View Component
+// Telugu Connect - Settings & Profile View Component (v2)
 // =========================================================
 
 import { updateProfile, compressImageFile, getUserProfile } from "../services/profileService.js";
 import { fetchBlockedUids, unblockUser } from "../services/safetyService.js";
-import { getUserAuthProviders, getCurrentAuthEmail } from "../services/authService.js";
-import { INTEREST_TAGS, LOOKING_FOR_OPTIONS } from "../utils/constants.js";
-import { escapeHtml, sanitizeImageUrl, showToast } from "../utils/helpers.js";
+import {
+  getUserAuthProviders,
+  getCurrentAuthEmail,
+  isCurrentAuthEmailVerified,
+  sendUserEmailVerification,
+  refreshAuthUserVerified
+} from "../services/authService.js";
+import {
+  startRecording,
+  stopRecording,
+  cancelRecording,
+  togglePlayAudio,
+  stopCurrentAudio
+} from "../services/audioService.js";
+import { INTEREST_TAGS, LOOKING_FOR_OPTIONS, TELUGU_PROMPTS } from "../utils/constants.js";
+import {
+  escapeHtml,
+  sanitizeImageUrl,
+  calculateProfileCompletion,
+  showToast,
+  triggerHaptic
+} from "../utils/helpers.js";
 
 export class SettingsView {
   constructor({ onBack, onLogout, onDeleteAccount, onProfileUpdated, onUnblock, onOpenChatTheme }) {
@@ -18,8 +37,15 @@ export class SettingsView {
     this.onOpenChatTheme = onOpenChatTheme;
 
     this.currentUser = null;
-    this.pendingBase64Photo = null;
+    this.photos = []; // Up to 4 photos (slot 0 is primary profilePicUrl)
     this.selectedInterests = new Set();
+    this.prompts = [
+      { question: TELUGU_PROMPTS[0], answer: '' },
+      { question: TELUGU_PROMPTS[1], answer: '' }
+    ];
+    this.voiceIntroUrl = '';
+    this.voiceIntroDuration = 0;
+    this.isRecordingIntro = false;
     this.deleteOtpCode = null;
 
     this.initElements();
@@ -27,13 +53,39 @@ export class SettingsView {
 
   initElements() {
     this.backBtn = document.getElementById('settings-back-btn');
+    this.completionBar = document.getElementById('settings-completion-bar');
+    this.completionPercent = document.getElementById('settings-completion-percent');
+    this.completionHint = document.getElementById('settings-completion-hint');
+
+    this.photosGrid = document.getElementById('settings-photos-grid');
+    this.photoSlotInput = document.getElementById('settings-photo-slot-input');
+    this.activePhotoSlotIndex = 0;
+
     this.nameInput = document.getElementById('edit-name');
     this.cityInput = document.getElementById('edit-city');
     this.lookingForSelect = document.getElementById('edit-looking-for');
     this.bioInput = document.getElementById('edit-bio');
-    this.picPreview = document.getElementById('edit-pic-preview');
-    this.picInput = document.getElementById('edit-pic-file');
+
+    // Voice Intro Controls
+    this.voiceRecordBtn = document.getElementById('settings-voice-record-btn');
+    this.voicePlayBtn = document.getElementById('settings-voice-play-btn');
+    this.voiceDeleteBtn = document.getElementById('settings-voice-delete-btn');
+    this.voiceStatusText = document.getElementById('settings-voice-status');
+
+    // Prompts Controls
+    this.prompt1Select = document.getElementById('edit-prompt-1-q');
+    this.prompt1Answer = document.getElementById('edit-prompt-1-a');
+    this.prompt2Select = document.getElementById('edit-prompt-2-q');
+    this.prompt2Answer = document.getElementById('edit-prompt-2-a');
+
+    // Verified & Push Controls
+    this.verifiedStatusText = document.getElementById('settings-verified-status');
+    this.verifyEmailBtn = document.getElementById('settings-verify-email-btn');
+    this.pushToggleBtn = document.getElementById('settings-push-toggle');
+    this.pushStatusText = document.getElementById('settings-push-status');
+
     this.updateBtn = document.getElementById('update-profile-btn');
+    this.saveStatusBox = document.getElementById('settings-save-status');
     this.chatThemeBtn = document.getElementById('settings-chat-theme-btn');
     this.blockedContainer = document.getElementById('blocked-users-list');
     this.logoutBtn = document.getElementById('settings-logout-btn');
@@ -58,6 +110,16 @@ export class SettingsView {
       ).join('');
     }
 
+    const promptOptionsHtml = TELUGU_PROMPTS.map((q) =>
+      `<option value="${escapeHtml(q)}">${escapeHtml(q)}</option>`
+    ).join('');
+    if (this.prompt1Select) this.prompt1Select.innerHTML = promptOptionsHtml;
+    if (this.prompt2Select) this.prompt2Select.innerHTML = promptOptionsHtml;
+
+    this.bindEvents();
+  }
+
+  bindEvents() {
     if (this.backBtn) this.backBtn.onclick = () => this.onBack();
     if (this.logoutBtn) this.logoutBtn.onclick = () => this.onLogout();
     if (this.deleteBtn) this.deleteBtn.onclick = () => this.openDeleteModal();
@@ -79,21 +141,76 @@ export class SettingsView {
       this.deleteConfirmBtn.onclick = () => this.confirmDeleteAccount();
     }
 
-    if (this.picInput) {
-      this.picInput.onchange = async (e) => {
+    // Multi-Photo Grid Events
+    if (this.photosGrid && this.photoSlotInput) {
+      this.photosGrid.addEventListener('click', (e) => {
+        const removeBtn = e.target.closest('[data-remove-photo]');
+        if (removeBtn) {
+          e.stopPropagation();
+          const idx = Number(removeBtn.dataset.removePhoto);
+          this.removePhotoAt(idx);
+          return;
+        }
+        const slot = e.target.closest('[data-photo-slot]');
+        if (slot) {
+          this.activePhotoSlotIndex = Number(slot.dataset.photoSlot);
+          this.photoSlotInput.click();
+        }
+      });
+
+      this.photoSlotInput.onchange = async (e) => {
         const file = e.target.files && e.target.files[0];
         if (!file) return;
         try {
-          showToast("Compressing photo...", "success");
-          this.pendingBase64Photo = await compressImageFile(file);
-          if (this.picPreview) {
-            this.picPreview.style.backgroundImage = `url("${this.pendingBase64Photo}")`;
+          showToast("Optimizing HD photo...", "success");
+          const compressed = await compressImageFile(file);
+          if (this.activePhotoSlotIndex < this.photos.length) {
+            this.photos[this.activePhotoSlotIndex] = compressed;
+          } else if (this.photos.length < 4) {
+            this.photos.push(compressed);
           }
-          showToast("Photo processed!");
+          this.renderPhotosGrid();
+          this.refreshCompletionMeter();
+          showToast("Photo added! Tap Update Profile to save.");
         } catch (err) {
           showToast(err.message || "Failed to process photo", "error");
+        } finally {
+          e.target.value = '';
         }
       };
+    }
+
+    // 15s Voice Intro Events
+    if (this.voiceRecordBtn) {
+      this.voiceRecordBtn.onclick = () => this.toggleVoiceIntroRecording();
+    }
+    if (this.voicePlayBtn) {
+      this.voicePlayBtn.onclick = () => this.toggleVoiceIntroPlayback();
+    }
+    if (this.voiceDeleteBtn) {
+      this.voiceDeleteBtn.onclick = () => {
+        stopCurrentAudio();
+        this.voiceIntroUrl = '';
+        this.voiceIntroDuration = 0;
+        this.renderVoiceIntroUI();
+        this.refreshCompletionMeter();
+        showToast("Voice intro removed (tap Update Profile to save)");
+      };
+    }
+
+    // Live completion meter updates on bio/prompt edits
+    this.bioInput?.addEventListener('input', () => this.refreshCompletionMeter());
+    this.prompt1Answer?.addEventListener('input', () => this.refreshCompletionMeter());
+    this.prompt2Answer?.addEventListener('input', () => this.refreshCompletionMeter());
+
+    // Email verification trigger
+    if (this.verifyEmailBtn) {
+      this.verifyEmailBtn.onclick = () => this.handleVerifyAction();
+    }
+
+    // Push notifications toggle
+    if (this.pushToggleBtn) {
+      this.pushToggleBtn.onclick = () => this.handlePushToggle();
     }
 
     if (this.interestsContainer) {
@@ -117,9 +234,26 @@ export class SettingsView {
 
   load(currentUser) {
     if (!currentUser) return;
+    stopCurrentAudio();
+    if (this.isRecordingIntro) {
+      cancelRecording();
+      this.isRecordingIntro = false;
+    }
+
     this.currentUser = currentUser;
-    this.pendingBase64Photo = null;
     this.selectedInterests = new Set(currentUser.interests || []);
+
+    // Load photos cleanly (backward compatible with single profilePicUrl)
+    if (Array.isArray(currentUser.photos) && currentUser.photos.length > 0) {
+      this.photos = [...currentUser.photos].slice(0, 4);
+    } else if (currentUser.profilePicUrl && !currentUser.profilePicUrl.startsWith('data:image/svg+xml')) {
+      this.photos = [currentUser.profilePicUrl];
+    } else {
+      this.photos = [];
+    }
+
+    this.voiceIntroUrl = currentUser.voiceIntroUrl || '';
+    this.voiceIntroDuration = Number(currentUser.voiceIntroDuration) || 0;
 
     if (this.nameInput) this.nameInput.value = currentUser.name || '';
     if (this.cityInput) this.cityInput.value = currentUser.city || '';
@@ -127,13 +261,255 @@ export class SettingsView {
       this.lookingForSelect.value = currentUser.lookingFor || LOOKING_FOR_OPTIONS[0];
     }
     if (this.bioInput) this.bioInput.value = currentUser.bio || '';
-    if (this.picPreview) {
-      const safePic = sanitizeImageUrl(currentUser.profilePicUrl, currentUser.name);
-      this.picPreview.style.backgroundImage = `url("${safePic}")`;
+
+    // Load prompts
+    const savedPrompts = Array.isArray(currentUser.prompts) ? currentUser.prompts : [];
+    if (this.prompt1Select) this.prompt1Select.value = savedPrompts[0]?.question || TELUGU_PROMPTS[0];
+    if (this.prompt1Answer) this.prompt1Answer.value = savedPrompts[0]?.answer || '';
+    if (this.prompt2Select) this.prompt2Select.value = savedPrompts[1]?.question || TELUGU_PROMPTS[1];
+    if (this.prompt2Answer) this.prompt2Answer.value = savedPrompts[1]?.answer || '';
+
+    if (this.saveStatusBox) {
+      this.saveStatusBox.classList.add('hidden');
+      this.saveStatusBox.textContent = '';
     }
 
+    this.renderPhotosGrid();
+    this.renderVoiceIntroUI();
     this.renderInterestsPicker();
+    this.renderVerificationUI();
+    this.renderPushUI();
+    this.refreshCompletionMeter();
     this.loadBlockedUsers();
+  }
+
+  refreshCompletionMeter() {
+    const draftUser = {
+      ...(this.currentUser || {}),
+      photos: this.photos,
+      profilePicUrl: this.photos[0] || this.currentUser?.profilePicUrl || '',
+      bio: this.bioInput?.value || '',
+      interests: Array.from(this.selectedInterests),
+      voiceIntroUrl: this.voiceIntroUrl,
+      prompts: [
+        { question: this.prompt1Select?.value || '', answer: this.prompt1Answer?.value || '' },
+        { question: this.prompt2Select?.value || '', answer: this.prompt2Answer?.value || '' }
+      ]
+    };
+
+    const { percent, hint } = calculateProfileCompletion(draftUser);
+    if (this.completionBar) this.completionBar.style.width = `${percent}%`;
+    if (this.completionPercent) this.completionPercent.textContent = `${percent}%`;
+    if (this.completionHint) this.completionHint.textContent = hint;
+  }
+
+  renderPhotosGrid() {
+    if (!this.photosGrid) return;
+    const slots = [0, 1, 2, 3];
+    this.photosGrid.innerHTML = slots.map((idx) => {
+      const url = this.photos[idx];
+      if (url) {
+        const safeUrl = sanitizeImageUrl(url, this.currentUser?.name);
+        return `
+          <div data-photo-slot="${idx}" class="relative aspect-[3/4] rounded-2xl overflow-hidden border-2 ${idx === 0 ? 'border-pink-500' : 'border-gray-200 dark:border-gray-700'} bg-gray-100 dark:bg-gray-800 cursor-pointer shadow-sm group">
+            <img src="${safeUrl}" alt="Photo ${idx + 1}" class="w-full h-full object-cover" />
+            ${idx === 0 ? '<span class="absolute bottom-1.5 left-1.5 bg-pink-500 text-white text-[9px] font-black px-1.5 py-0.5 rounded-md shadow">MAIN</span>' : ''}
+            <button type="button" data-remove-photo="${idx}" class="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-black/65 text-white text-xs flex items-center justify-center hover:bg-red-500 transition" title="Remove photo">
+              <i class="fa-solid fa-xmark pointer-events-none"></i>
+            </button>
+          </div>
+        `;
+      }
+      return `
+        <button type="button" data-photo-slot="${idx}" class="aspect-[3/4] rounded-2xl border-2 border-dashed border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-800/50 hover:border-pink-400 flex flex-col items-center justify-center gap-1 text-gray-400 hover:text-pink-500 transition cursor-pointer">
+          <i class="fa-solid fa-plus text-base"></i>
+          <span class="text-[10px] font-bold">${idx === 0 ? 'Main Photo' : `Photo ${idx + 1}`}</span>
+        </button>
+      `;
+    }).join('');
+  }
+
+  removePhotoAt(idx) {
+    if (idx < 0 || idx >= this.photos.length) return;
+    if (this.photos.length === 1) {
+      showToast("Keep at least 1 profile photo or tap to replace it", "warning");
+      return;
+    }
+    this.photos.splice(idx, 1);
+    this.renderPhotosGrid();
+    this.refreshCompletionMeter();
+    showToast("Photo removed (tap Update Profile to save)");
+  }
+
+  async toggleVoiceIntroRecording() {
+    if (this.isRecordingIntro) {
+      await this.finishVoiceIntroRecording();
+      return;
+    }
+    try {
+      stopCurrentAudio();
+      this.isRecordingIntro = true;
+      if (this.voiceRecordBtn) {
+        this.voiceRecordBtn.innerHTML = `<i class="fa-solid fa-stop"></i><span>Stop (0s / 15s)</span>`;
+        this.voiceRecordBtn.classList.add('recording-pulse', 'bg-red-500', 'text-white');
+      }
+      if (this.voiceStatusText) this.voiceStatusText.textContent = "Recording... tap Stop when done";
+
+      await startRecording(
+        (sec) => {
+          if (this.voiceRecordBtn) {
+            this.voiceRecordBtn.innerHTML = `<i class="fa-solid fa-stop"></i><span>Stop (${sec}s / 15s)</span>`;
+          }
+        },
+        () => {
+          this.finishVoiceIntroRecording();
+        },
+        15
+      );
+    } catch (err) {
+      this.isRecordingIntro = false;
+      this.renderVoiceIntroUI();
+      showToast(err.message || "Microphone access denied", "error");
+    }
+  }
+
+  async finishVoiceIntroRecording() {
+    if (!this.isRecordingIntro) return;
+    this.isRecordingIntro = false;
+    try {
+      const { audioDataUrl, duration } = await stopRecording();
+      this.voiceIntroUrl = audioDataUrl;
+      this.voiceIntroDuration = Math.min(15, duration);
+      this.renderVoiceIntroUI();
+      this.refreshCompletionMeter();
+      showToast("Voice intro captured! Tap Update Profile to save.");
+    } catch (err) {
+      this.renderVoiceIntroUI();
+      showToast(err.message || "Voice intro failed", "error");
+    }
+  }
+
+  renderVoiceIntroUI() {
+    if (this.voiceRecordBtn) {
+      this.voiceRecordBtn.classList.remove('recording-pulse', 'bg-red-500', 'text-white');
+      this.voiceRecordBtn.innerHTML = `<i class="fa-solid fa-microphone"></i><span>${this.voiceIntroUrl ? 'Re-record 15s Bio' : 'Record 15s Intro'}</span>`;
+    }
+    if (this.voicePlayBtn) {
+      this.voicePlayBtn.classList.toggle('hidden', !this.voiceIntroUrl);
+      this.voicePlayBtn.innerHTML = `<i class="fa-solid fa-play"></i><span>Play (${this.voiceIntroDuration || 15}s)</span>`;
+    }
+    if (this.voiceDeleteBtn) {
+      this.voiceDeleteBtn.classList.toggle('hidden', !this.voiceIntroUrl);
+    }
+    if (this.voiceStatusText) {
+      this.voiceStatusText.textContent = this.voiceIntroUrl
+        ? `Saved ${this.voiceIntroDuration || 15}s audio bio ready`
+        : "Record a short 15-second voice greeting to stand out!";
+    }
+  }
+
+  toggleVoiceIntroPlayback() {
+    if (!this.voiceIntroUrl || !this.voicePlayBtn) return;
+    const playing = togglePlayAudio(
+      'settings_voice_preview',
+      this.voiceIntroUrl,
+      null,
+      () => {
+        this.voicePlayBtn.innerHTML = `<i class="fa-solid fa-play"></i><span>Play (${this.voiceIntroDuration || 15}s)</span>`;
+      }
+    );
+    this.voicePlayBtn.innerHTML = playing
+      ? `<i class="fa-solid fa-pause"></i><span>Pause</span>`
+      : `<i class="fa-solid fa-play"></i><span>Play (${this.voiceIntroDuration || 15}s)</span>`;
+  }
+
+  renderVerificationUI() {
+    const emailVerified = isCurrentAuthEmailVerified();
+    const isVerified = !!(this.currentUser?.isVerified || emailVerified);
+
+    if (this.verifiedStatusText) {
+      this.verifiedStatusText.innerHTML = isVerified
+        ? `<span class="text-sky-500 font-bold inline-flex items-center gap-1"><i class="fa-solid fa-circle-check"></i> Verified Profile</span>`
+        : `<span class="text-gray-500 dark:text-gray-400">Not verified yet</span>`;
+    }
+    if (this.verifyEmailBtn) {
+      if (this.currentUser?.isVerified) {
+        this.verifyEmailBtn.classList.add('hidden');
+      } else if (emailVerified) {
+        this.verifyEmailBtn.classList.remove('hidden');
+        this.verifyEmailBtn.textContent = "Activate Badge ✓";
+      } else {
+        this.verifyEmailBtn.classList.remove('hidden');
+        this.verifyEmailBtn.textContent = "Verify Email";
+      }
+    }
+  }
+
+  async handleVerifyAction() {
+    if (!this.currentUser) return;
+    try {
+      const alreadyVerified = await refreshAuthUserVerified();
+      if (alreadyVerified) {
+        await updateProfile(this.currentUser.uid, { isVerified: true });
+        this.currentUser.isVerified = true;
+        this.renderVerificationUI();
+        if (this.onProfileUpdated) this.onProfileUpdated(this.currentUser);
+        showToast("Verified ✓ badge activated on your profile!");
+      } else {
+        await sendUserEmailVerification();
+        showToast("Verification email sent! Click the link in your inbox, then tap Verify Email again.", "success");
+      }
+    } catch (err) {
+      showToast(err.message || "Could not verify email right now", "error");
+    }
+  }
+
+  renderPushUI() {
+    if (!this.pushToggleBtn || !this.pushStatusText) return;
+    if (!('Notification' in window)) {
+      this.pushToggleBtn.disabled = true;
+      this.pushToggleBtn.textContent = "Unsupported";
+      this.pushStatusText.textContent = "Browser notifications are not supported here.";
+      return;
+    }
+    const perm = Notification.permission;
+    const enabled = localStorage.getItem('tc_push_enabled') === 'true' && perm === 'granted';
+
+    if (perm === 'denied') {
+      this.pushToggleBtn.textContent = "Blocked";
+      this.pushToggleBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-gray-200 dark:bg-gray-700 text-gray-500";
+      this.pushStatusText.textContent = "Notifications blocked in browser settings.";
+    } else if (enabled) {
+      this.pushToggleBtn.textContent = "Enabled ✓";
+      this.pushToggleBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-emerald-500 text-white shadow-sm active:scale-95 transition";
+      this.pushStatusText.textContent = "You'll get alerts for new matches & messages.";
+    } else {
+      this.pushToggleBtn.textContent = "Enable Alerts";
+      this.pushToggleBtn.className = "px-3.5 py-2 rounded-xl text-xs font-bold bg-pink-500 text-white shadow-sm active:scale-95 transition";
+      this.pushStatusText.textContent = "Turn on alerts for matches & messages.";
+    }
+  }
+
+  async handlePushToggle() {
+    if (!('Notification' in window)) return;
+    const currentlyEnabled = localStorage.getItem('tc_push_enabled') === 'true' && Notification.permission === 'granted';
+
+    if (currentlyEnabled) {
+      localStorage.setItem('tc_push_enabled', 'false');
+      this.renderPushUI();
+      showToast("Notifications muted");
+      return;
+    }
+
+    const permission = await Notification.requestPermission();
+    if (permission === 'granted') {
+      localStorage.setItem('tc_push_enabled', 'true');
+      showToast("Match & chat notifications enabled ✓");
+    } else {
+      localStorage.setItem('tc_push_enabled', 'false');
+      showToast("Notification permission not granted", "warning");
+    }
+    this.renderPushUI();
   }
 
   renderInterestsPicker() {
@@ -164,6 +540,7 @@ export class SettingsView {
       this.selectedInterests.add(tagLabel);
     }
     this.renderInterestsPicker();
+    this.refreshCompletionMeter();
   }
 
   async loadBlockedUsers() {
@@ -218,6 +595,17 @@ export class SettingsView {
     }
   }
 
+  setSaveStatus(message, isError = false) {
+    if (!this.saveStatusBox) return;
+    this.saveStatusBox.textContent = message;
+    this.saveStatusBox.className = `w-full text-xs font-bold px-3.5 py-2.5 rounded-xl text-center transition ${
+      isError
+        ? 'bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 border border-red-200 dark:border-red-800'
+        : 'bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800'
+    }`;
+    this.saveStatusBox.classList.remove('hidden');
+  }
+
   async handleSave() {
     if (!this.currentUser) return;
     const name = this.nameInput.value.trim();
@@ -226,37 +614,54 @@ export class SettingsView {
     const lookingFor = this.lookingForSelect ? this.lookingForSelect.value : undefined;
 
     if (!name || !city) {
+      this.setSaveStatus("Name and City are required.", true);
       showToast("Name and City are required!", "error");
       return;
     }
 
     if (this.updateBtn) {
       this.updateBtn.disabled = true;
-      this.updateBtn.textContent = "Updating...";
+      this.updateBtn.innerHTML = `<i class="fa-solid fa-spinner fa-spin mr-1.5"></i> Saving Profile...`;
     }
 
     try {
+      const promptsPayload = [
+        { question: this.prompt1Select?.value || '', answer: this.prompt1Answer?.value.trim() || '' },
+        { question: this.prompt2Select?.value || '', answer: this.prompt2Answer?.value.trim() || '' }
+      ].filter((p) => p.question && p.answer);
+
       const updates = {
         name,
         city,
         bio,
         lookingFor,
-        interests: Array.from(this.selectedInterests)
+        interests: Array.from(this.selectedInterests),
+        prompts: promptsPayload,
+        voiceIntroUrl: this.voiceIntroUrl,
+        voiceIntroDuration: this.voiceIntroDuration,
+        ...(isCurrentAuthEmailVerified() ? { isVerified: true } : {})
       };
 
-      if (this.pendingBase64Photo) {
-        updates.profilePicUrl = this.pendingBase64Photo;
+      if (this.photos.length > 0) {
+        updates.photos = this.photos;
+        updates.profilePicUrl = this.photos[0];
       }
 
-      await updateProfile(this.currentUser.uid, updates);
-      showToast("Profile updated successfully!");
+      const saved = await updateProfile(this.currentUser.uid, updates);
+      this.currentUser = { ...this.currentUser, ...saved };
+
+      triggerHaptic([15]);
+      this.refreshCompletionMeter();
+      this.setSaveStatus("Profile updated successfully ✓", false);
+      showToast("Profile updated successfully ✓");
 
       if (this.onProfileUpdated) {
-        this.onProfileUpdated({ ...this.currentUser, ...updates });
+        this.onProfileUpdated(this.currentUser);
       }
-      this.onBack();
     } catch (err) {
-      showToast(err.message || "Update failed", "error");
+      const errMsg = err.message || "Update failed. Please try again.";
+      this.setSaveStatus(errMsg, true);
+      showToast(errMsg, "error");
     } finally {
       if (this.updateBtn) {
         this.updateBtn.disabled = false;

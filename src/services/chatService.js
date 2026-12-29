@@ -19,6 +19,7 @@ import {
   serverTimestamp
 } from "../config/firebase.js";
 import { filterProfanity, hasProfanity } from "./safetyService.js";
+import { parseGameInviteMarker } from "./gameService.js";
 import { playMessageSentSound, playMessageReceivedSound } from "../utils/helpers.js";
 import { CHAT_CONFIG } from "../utils/constants.js";
 
@@ -95,7 +96,8 @@ export async function sendMessage(
   await addDoc(collection(db, "Chats", chatId, "Messages"), payload);
   playMessageSentSound();
 
-  let preview = sanitizedText;
+  const parsedInvite = parseGameInviteMarker(sanitizedText);
+  let preview = parsedInvite ? `🎮 ${parsedInvite.label} Invite` : sanitizedText;
   if (type === 'image') preview = "📷 Photo";
   else if (type === 'audio') preview = `🎙️ Voice note (${mediaDuration || 1}s)`;
 

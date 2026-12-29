@@ -28,12 +28,22 @@ import {
   undoSwipe
 } from "./services/discoverService.js";
 import { fetchBlockedUids, blockUser, reportUser } from "./services/safetyService.js";
-import { unsubscribeAllChatListeners } from "./services/chatService.js";
+import {
+  unsubscribeAllChatListeners,
+  getChatId,
+  sendMessage
+} from "./services/chatService.js";
+import { sendRoomMessage } from "./services/roomService.js";
 import { getTodaysPoll, fetchPollState } from "./services/pollService.js";
+import { createGameSession, formatGameInviteMarker } from "./services/gameService.js";
+import { buildInitialGameState } from "./games/engineRegistry.js";
 import { SwipeDeck } from "./components/SwipeDeck.js";
 import { ChatView } from "./components/ChatView.js";
 import { ChatListView } from "./components/ChatListView.js";
 import { RoomChatView } from "./components/RoomChatView.js";
+import { GamesHubView } from "./components/GamesHubView.js";
+import { GameArenaView } from "./components/GameArenaView.js";
+import { GameInviteModal } from "./components/GameInviteModal.js";
 import { renderPollCardHtml, bindPollCardEvents } from "./components/PollCard.js";
 import { ProfileModal } from "./components/ProfileModal.js";
 import { MatchModal } from "./components/MatchModal.js";
@@ -48,6 +58,7 @@ import {
   showWebNotification
 } from "./utils/helpers.js";
 import { INTEREST_TAGS, TELUGU_CITIES, LOOKING_FOR_OPTIONS } from "./utils/constants.js";
+import { GAMES_BY_ID } from "./utils/gameCatalog.js";
 
 class TeluguConnectApp {
   constructor() {
@@ -58,6 +69,7 @@ class TeluguConnectApp {
     this.swipedUids = [];
     this.swipeHistory = []; // Stack of { profile, actionType } for Undo/Rewind
     this.currentScreen = 'loading-screen';
+    this.gamePreviousScreen = 'games-screen';
     this.pendingSetupPhoto = null;
     this.setupSelectedInterests = new Set();
     this.deferredInstallPrompt = null;
@@ -124,8 +136,11 @@ class TeluguConnectApp {
     const prevScreen = this.currentScreen;
     this.currentScreen = screenId;
 
-    if (screenId !== 'loading-screen' && screenId !== 'login-screen' && screenId !== 'profile-setup-screen') {
+    const persistableTabs = ['home-screen', 'games-screen', 'chat-list-screen', 'settings-screen'];
+    if (persistableTabs.includes(screenId)) {
       localStorage.setItem('tc_last_screen', screenId);
+    }
+    if (screenId !== 'loading-screen' && screenId !== 'login-screen' && screenId !== 'profile-setup-screen') {
       if (pushHistory && prevScreen !== screenId && screenId !== 'home-screen') {
         try {
           history.pushState({ tcScreen: screenId }, '');
@@ -149,8 +164,61 @@ class TeluguConnectApp {
       onChatNow: (matchedProfile) => {
         this.openChatWithUser(matchedProfile);
       },
+      onPlayGame: (matchedProfile) => {
+        this.gameInviteModal.openGamePicker({ targetMatch: matchedProfile });
+      },
       onKeepSwiping: () => {
         this.advanceFeed();
+      }
+    });
+
+    this.gameInviteModal = new GameInviteModal({
+      onLaunchWithMatch: async (gameType, targetProfile) => {
+        await this.launchFriendGameWithMatch(gameType, targetProfile);
+      },
+      onLaunchPrivateCode: async (gameType) => {
+        await this.launchPrivateCodeGame(gameType);
+      },
+      onLaunchInRoom: async (gameType, room) => {
+        await this.launchRoomGame(gameType, room);
+      }
+    });
+
+    this.gamesHubView = new GamesHubView({
+      onOpenGame: (gameId) => {
+        this.openLiveGame(gameId, 'games-screen');
+      },
+      onOpenFriendPicker: (gameType) => {
+        this.gameInviteModal.openFriendPicker(gameType, this.currentUser, this.blockedUids);
+      }
+    });
+
+    this.gameArenaView = new GameArenaView({
+      onBack: () => {
+        const retScreen = this.gamePreviousScreen || 'games-screen';
+        if (retScreen === 'games-screen') {
+          this.gamesHubView.load(this.currentUser, this.blockedUids);
+        }
+        this.switchScreen(retScreen, false);
+      },
+      onInspectProfile: (prof) => {
+        this.profileModal.open(prof);
+      },
+      onLikeOpponent: async (oppProfile) => {
+        try {
+          if (!this.swipedUids.includes(oppProfile.uid)) {
+            this.swipedUids.push(oppProfile.uid);
+          }
+          const { isMatch, matchedProfile } = await recordSwipe(this.currentUser, oppProfile, 'like');
+          this.refreshIncomingLikesBadge();
+          if (isMatch) {
+            showToast(`It's a Match with ${matchedProfile.name}! 💖`);
+          } else {
+            showToast(`Sent Like to ${oppProfile.name} 💖`);
+          }
+        } catch (err) {
+          showToast(err.message || "Could not send like", "error");
+        }
       }
     });
 
@@ -190,6 +258,12 @@ class TeluguConnectApp {
       onOpenTheme: (chatId) => {
         this.chatThemeModal.open(this.currentUser?.uid, chatId, this.currentUser?.chatTheme);
       },
+      onOpenGamePicker: (targetUser) => {
+        this.gameInviteModal.openGamePicker({ targetMatch: targetUser });
+      },
+      onJoinGameInvite: (gameId) => {
+        this.openLiveGame(gameId, 'chat-screen');
+      },
       onBlock: async (targetUser) => {
         if (confirm(`Block ${targetUser.name} permanently? You will not see their messages or profile.`)) {
           try {
@@ -227,7 +301,12 @@ class TeluguConnectApp {
         this.switchScreen('home-screen', false);
       },
       onTotalUnreadChange: (total) => {
-        const badgeIds = ['nav-unread-badge', 'nav-chats-unread-badge', 'nav-settings-unread-badge'];
+        const badgeIds = [
+          'nav-unread-badge',
+          'nav-games-unread-badge',
+          'nav-chats-unread-badge',
+          'nav-settings-unread-badge'
+        ];
         badgeIds.forEach((id) => {
           const badge = document.getElementById(id);
           if (!badge) return;
@@ -246,6 +325,12 @@ class TeluguConnectApp {
         unsubscribeAllChatListeners();
         this.switchScreen('chat-list-screen', false);
         this.chatListView.load(this.currentUser, this.blockedUids);
+      },
+      onOpenGamePicker: (room) => {
+        this.gameInviteModal.openGamePicker({ targetRoom: room });
+      },
+      onJoinGameInvite: (gameId) => {
+        this.openLiveGame(gameId, 'room-chat-screen');
       }
     });
 
@@ -261,6 +346,8 @@ class TeluguConnectApp {
           stopPresenceHeartbeat();
           unsubscribeAllChatListeners();
           this.chatListView.cleanup();
+          await this.gamesHubView?.cancelQueue(true);
+          this.gameArenaView?.cleanupListeners();
           await logoutUser(this.currentUser ? this.currentUser.uid : null);
           showToast("Logged out!");
           this.switchScreen('login-screen', false);
@@ -272,6 +359,8 @@ class TeluguConnectApp {
         stopPresenceHeartbeat();
         unsubscribeAllChatListeners();
         this.chatListView.cleanup();
+        await this.gamesHubView?.cancelQueue(true);
+        this.gameArenaView?.cleanupListeners();
         showToast("Account deleted successfully.");
         this.switchScreen('login-screen', false);
       },
@@ -305,6 +394,12 @@ class TeluguConnectApp {
       this.chatListView.cleanup();
       this.switchScreen('home-screen', false);
     };
+    const goGames = () => {
+      if (this.currentScreen === 'games-screen') return;
+      this.chatListView.cleanup();
+      this.gamesHubView.load(this.currentUser, this.blockedUids);
+      this.switchScreen('games-screen');
+    };
     const goChats = () => {
       if (this.currentScreen === 'chat-list-screen') return;
       this.switchScreen('chat-list-screen');
@@ -318,16 +413,25 @@ class TeluguConnectApp {
 
     // Bottom Nav on Home
     document.getElementById('nav-home-discover')?.addEventListener('click', goHome);
+    document.getElementById('nav-home-games')?.addEventListener('click', goGames);
     document.getElementById('nav-home-chats')?.addEventListener('click', goChats);
     document.getElementById('nav-home-profile')?.addEventListener('click', goSettings);
 
+    // Bottom Nav on Games
+    document.getElementById('nav-games-discover')?.addEventListener('click', goHome);
+    document.getElementById('nav-games-games')?.addEventListener('click', goGames);
+    document.getElementById('nav-games-chats')?.addEventListener('click', goChats);
+    document.getElementById('nav-games-profile')?.addEventListener('click', goSettings);
+
     // Bottom Nav on Chat List
     document.getElementById('nav-chats-discover')?.addEventListener('click', goHome);
+    document.getElementById('nav-chats-games')?.addEventListener('click', goGames);
     document.getElementById('nav-chats-chats')?.addEventListener('click', goChats);
     document.getElementById('nav-chats-profile')?.addEventListener('click', goSettings);
 
     // Persistent Bottom Nav on Profile / Settings
     document.getElementById('nav-settings-discover')?.addEventListener('click', goHome);
+    document.getElementById('nav-settings-games')?.addEventListener('click', goGames);
     document.getElementById('nav-settings-chats')?.addEventListener('click', goChats);
     document.getElementById('nav-settings-profile')?.addEventListener('click', goSettings);
 
@@ -390,6 +494,11 @@ class TeluguConnectApp {
         this.profileModal.close();
         return;
       }
+      const gameInviteModal = document.getElementById('game-invite-modal');
+      if (gameInviteModal && gameInviteModal.style.display === 'flex') {
+        this.gameInviteModal.close();
+        return;
+      }
       const forgotModal = document.getElementById('forgot-password-modal');
       if (forgotModal && forgotModal.style.display === 'flex') {
         forgotModal.style.display = 'none';
@@ -402,11 +511,13 @@ class TeluguConnectApp {
       }
 
       // 2. Navigate back between screens
-      if (this.currentScreen === 'chat-screen') {
+      if (this.currentScreen === 'game-screen') {
+        this.gameArenaView.close();
+      } else if (this.currentScreen === 'chat-screen') {
         this.chatView.close();
       } else if (this.currentScreen === 'room-chat-screen') {
         this.roomChatView.close();
-      } else if (this.currentScreen === 'chat-list-screen' || this.currentScreen === 'settings-screen') {
+      } else if (this.currentScreen === 'chat-list-screen' || this.currentScreen === 'settings-screen' || this.currentScreen === 'games-screen') {
         this.chatListView.cleanup();
         this.switchScreen('home-screen', false);
       }
@@ -718,7 +829,10 @@ class TeluguConnectApp {
           showToast(`Welcome back, ${this.currentUser.name}!`);
 
           const lastSaved = localStorage.getItem('tc_last_screen');
-          if (lastSaved === 'chat-list-screen') {
+          if (lastSaved === 'games-screen') {
+            this.gamesHubView.load(this.currentUser, this.blockedUids);
+            this.switchScreen('games-screen', false);
+          } else if (lastSaved === 'chat-list-screen') {
             this.switchScreen('chat-list-screen', false);
             this.chatListView.load(this.currentUser, this.blockedUids);
           } else if (lastSaved === 'settings-screen') {
@@ -884,6 +998,79 @@ class TeluguConnectApp {
     unsubscribeAllChatListeners();
     this.switchScreen('room-chat-screen');
     this.roomChatView.open(this.currentUser, room);
+  }
+
+  openLiveGame(gameId, returnScreen = 'games-screen') {
+    if (!this.currentUser || !gameId) return;
+    this.gamePreviousScreen = returnScreen;
+    this.switchScreen('game-screen');
+    this.gameArenaView.open(gameId, this.currentUser);
+  }
+
+  async launchFriendGameWithMatch(gameType, targetProfile) {
+    if (!this.currentUser || !targetProfile) return;
+    try {
+      const initialState = buildInitialGameState(gameType, [
+        { uid: this.currentUser.uid, name: this.currentUser.name }
+      ]);
+      const session = await createGameSession({
+        gameType,
+        mode: 'friend',
+        hostUser: this.currentUser,
+        invitedUid: targetProfile.uid,
+        invitedName: targetProfile.name,
+        initialState
+      });
+      const chatId = getChatId(this.currentUser.uid, targetProfile.uid);
+      const marker = formatGameInviteMarker(session.gameId, gameType, this.currentUser.name);
+      await sendMessage(chatId, this.currentUser.uid, { text: marker, type: 'text' });
+
+      const meta = GAMES_BY_ID[gameType];
+      showToast(`Invited ${targetProfile.name} to ${meta?.name || 'a game'}! 🎮`);
+      this.openLiveGame(session.gameId, this.currentScreen === 'chat-screen' ? 'chat-screen' : 'games-screen');
+    } catch (err) {
+      showToast(err.message || "Could not create game invite. Check Firestore rules.", "error");
+    }
+  }
+
+  async launchPrivateCodeGame(gameType) {
+    if (!this.currentUser) return;
+    try {
+      const initialState = buildInitialGameState(gameType, [
+        { uid: this.currentUser.uid, name: this.currentUser.name }
+      ]);
+      const session = await createGameSession({
+        gameType,
+        mode: 'friend',
+        hostUser: this.currentUser,
+        initialState
+      });
+      showToast(`Room Code ${session.roomCode} created!`);
+      this.openLiveGame(session.gameId, 'games-screen');
+    } catch (err) {
+      showToast(err.message || "Could not create room. Check Firestore rules.", "error");
+    }
+  }
+
+  async launchRoomGame(gameType, room) {
+    if (!this.currentUser || !room) return;
+    try {
+      const initialState = buildInitialGameState(gameType, [
+        { uid: this.currentUser.uid, name: this.currentUser.name }
+      ]);
+      const session = await createGameSession({
+        gameType,
+        mode: 'room',
+        hostUser: this.currentUser,
+        initialState
+      });
+      const marker = formatGameInviteMarker(session.gameId, gameType, this.currentUser.name);
+      await sendRoomMessage(room.id, this.currentUser, marker);
+      showToast(`Shared ${GAMES_BY_ID[gameType]?.name || 'game'} invite to ${room.name}!`);
+      this.openLiveGame(session.gameId, 'room-chat-screen');
+    } catch (err) {
+      showToast(err.message || "Could not launch room game", "error");
+    }
   }
 }
 

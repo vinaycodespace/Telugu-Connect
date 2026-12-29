@@ -20,6 +20,7 @@ import {
   stopCurrentAudio
 } from "../services/audioService.js";
 import { compressImageFile } from "../services/profileService.js";
+import { parseGameInviteMarker } from "../services/gameService.js";
 import { getStoredChatTheme } from "./ChatThemeModal.js";
 import {
   escapeHtml,
@@ -37,12 +38,14 @@ import {
 import { CHAT_CONFIG, CHAT_THEMES, BUBBLE_ACCENTS } from "../utils/constants.js";
 
 export class ChatView {
-  constructor({ onBack, onOpenProfile, onBlock, onReport, onOpenTheme }) {
+  constructor({ onBack, onOpenProfile, onBlock, onReport, onOpenTheme, onOpenGamePicker, onJoinGameInvite }) {
     this.onBack = onBack;
     this.onOpenProfile = onOpenProfile;
     this.onBlock = onBlock;
     this.onReport = onReport;
     this.onOpenTheme = onOpenTheme;
+    this.onOpenGamePicker = onOpenGamePicker;
+    this.onJoinGameInvite = onJoinGameInvite;
 
     this.currentUser = null;
     this.targetUser = null;
@@ -120,6 +123,16 @@ export class ChatView {
       themeBtn.onclick = (e) => {
         e.stopPropagation();
         if (this.onOpenTheme) this.onOpenTheme(this.chatId);
+      };
+    }
+
+    const gameBtn = document.getElementById('chat-game-btn');
+    if (gameBtn) {
+      gameBtn.onclick = (e) => {
+        e.stopPropagation();
+        if (this.onOpenGamePicker && this.targetUser) {
+          this.onOpenGamePicker(this.targetUser, this.chatId);
+        }
       };
     }
 
@@ -265,6 +278,15 @@ export class ChatView {
       const iceBtn = e.target.closest('[data-icebreaker]');
       if (iceBtn) {
         this.sendQuickIcebreaker(iceBtn.dataset.icebreaker);
+        return;
+      }
+
+      const joinGameBtn = e.target.closest('[data-join-game-id]');
+      if (joinGameBtn) {
+        e.stopPropagation();
+        if (this.onJoinGameInvite) {
+          this.onJoinGameInvite(joinGameBtn.dataset.joinGameId);
+        }
         return;
       }
 
@@ -770,7 +792,25 @@ export class ChatView {
           </div>
         `;
       } else {
-        contentHtml = `<span class="leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</span>`;
+        const invite = parseGameInviteMarker(msg.text);
+        if (invite) {
+          contentHtml = `
+            <div class="bg-gradient-to-br from-pink-500/15 to-orange-400/15 border border-pink-400/40 rounded-2xl p-3 my-1 min-w-[205px] space-y-2">
+              <div class="flex items-center gap-2">
+                <span class="w-8 h-8 rounded-xl bg-gradient-to-br from-pink-500 to-orange-400 text-white flex items-center justify-center text-base shadow-sm shrink-0">🎮</span>
+                <div class="min-w-0">
+                  <p class="font-black text-xs text-current leading-tight truncate">${escapeHtml(invite.label)}</p>
+                  <p class="text-[10px] opacity-80 truncate">Live 1-on-1 Game Invite</p>
+                </div>
+              </div>
+              <button type="button" data-join-game-id="${escapeHtml(invite.gameId)}" class="w-full bg-gradient-to-r from-pink-500 to-orange-400 text-white font-bold py-2 rounded-xl text-xs shadow active:scale-95 transition">
+                Play Now →
+              </button>
+            </div>
+          `;
+        } else {
+          contentHtml = `<span class="leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</span>`;
+        }
       }
 
       const bubbleClass = isMe

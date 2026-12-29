@@ -35,7 +35,8 @@ import {
   limit,
   serverTimestamp, 
   deleteDoc, 
-  updateDoc 
+  updateDoc,
+  runTransaction
 } from "https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js";
 
 const firebaseConfig = {
@@ -76,5 +77,6 @@ export {
   limit,
   serverTimestamp,
   deleteDoc,
-  updateDoc
+  updateDoc,
+  runTransaction
 };

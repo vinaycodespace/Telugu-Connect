@@ -190,16 +190,95 @@
 
     <!-- Bottom Navigation Bar (Android Material-inspired) -->
     <nav class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex justify-around items-center pt-2 safe-bottom z-20 shrink-0 shadow-inner">
-      <button id="nav-home-discover" class="flex flex-col items-center gap-0.5 text-pink-500 font-bold text-xs px-5 py-1">
+      <button id="nav-home-discover" class="flex flex-col items-center gap-0.5 text-pink-500 font-bold text-[11px] px-3 py-1">
         <i class="fa-solid fa-fire text-lg"></i>
         <span>Discover</span>
       </button>
-      <button id="nav-home-chats" class="relative flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+      <button id="nav-home-games" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
+        <i class="fa-solid fa-gamepad text-lg"></i>
+        <span>Games</span>
+      </button>
+      <button id="nav-home-chats" class="relative flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
         <i class="fa-solid fa-comment-dots text-lg"></i>
         <span>Chats</span>
-        <span id="nav-unread-badge" class="hidden absolute top-0 right-3 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
+        <span id="nav-unread-badge" class="hidden absolute top-0 right-1 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
       </button>
-      <button id="nav-home-profile" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+      <button id="nav-home-profile" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
+        <i class="fa-solid fa-user-gear text-lg"></i>
+        <span>Profile</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- 4b. Games Hub Screen (Play with Friends or Random Opponents) -->
+  <div id="games-screen" class="screen flex-col w-full bg-gray-50 dark:bg-gray-900 absolute inset-0 z-40" style="display: none;">
+    <header class="bg-white/95 dark:bg-gray-800/95 backdrop-blur-md px-4 py-3 shadow-sm flex items-center justify-between gap-2 z-10 shrink-0 border-b border-gray-100 dark:border-gray-700">
+      <div>
+        <h1 class="text-xl font-black text-gray-800 dark:text-white flex items-center gap-2">
+          <span>Games Arena</span>
+          <span>🎮</span>
+        </h1>
+        <p class="text-[11px] text-gray-500 dark:text-gray-400 font-medium">Play with Matched Friends, Rooms, or Random Players</p>
+      </div>
+    </header>
+
+    <div class="flex-1 overflow-y-auto w-full">
+      <div class="p-4 max-w-lg mx-auto w-full space-y-4 pb-8">
+        <!-- Live Random Matchmaking Radar (shown while searching) -->
+        <div id="games-queue-banner" class="hidden bg-gradient-to-r from-indigo-600 via-purple-600 to-pink-500 text-white rounded-3xl p-4 shadow-xl space-y-3">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex items-center gap-3 min-w-0">
+              <div class="w-10 h-10 rounded-full bg-white/20 flex items-center justify-center shrink-0">
+                <i class="fa-solid fa-satellite-dish fa-spin text-lg"></i>
+              </div>
+              <div class="min-w-0">
+                <p id="games-queue-title" class="font-black text-xs truncate">Finding random player...</p>
+                <p class="text-[11px] opacity-85">Elapsed: <span id="games-queue-timer">0s</span> · Live Queue</p>
+              </div>
+            </div>
+          </div>
+          <div class="flex gap-2">
+            <button type="button" id="games-queue-bot-btn" class="flex-1 bg-white text-purple-700 font-bold py-2 rounded-xl text-xs shadow active:scale-95 transition">
+              Play vs Smart Bot 🤖
+            </button>
+            <button type="button" id="games-queue-cancel-btn" class="px-4 bg-black/25 hover:bg-black/35 text-white font-bold py-2 rounded-xl text-xs active:scale-95 transition">
+              Cancel
+            </button>
+          </div>
+        </div>
+
+        <!-- Join Private Game Code Bar -->
+        <div class="bg-white dark:bg-gray-800 rounded-2xl p-3 shadow-sm border border-gray-100 dark:border-gray-700 flex items-center gap-2">
+          <input type="text" id="games-join-code-input" maxlength="8" placeholder="Enter 6-char room code (e.g. TC4829)..." class="flex-1 bg-gray-50 dark:bg-gray-900/60 border border-gray-200 dark:border-gray-700 rounded-xl px-3 py-2 text-xs font-bold uppercase tracking-wider outline-none focus:border-pink-500 dark:text-white">
+          <button type="button" id="games-join-code-btn" class="bg-gradient-to-r from-pink-500 to-orange-400 text-white font-bold px-4 py-2 rounded-xl text-xs shadow active:scale-95 transition shrink-0">
+            Join Code
+          </button>
+        </div>
+
+        <!-- Category Filter Chips -->
+        <div id="games-category-tabs" class="flex items-center gap-2 overflow-x-auto py-0.5"></div>
+
+        <!-- Catalog Cards Grid -->
+        <div id="games-catalog-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+      </div>
+    </div>
+
+    <!-- Bottom Navigation Bar on Games -->
+    <nav class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex justify-around items-center pt-2 safe-bottom z-20 shrink-0 shadow-inner">
+      <button id="nav-games-discover" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
+        <i class="fa-solid fa-fire text-lg"></i>
+        <span>Discover</span>
+      </button>
+      <button id="nav-games-games" class="flex flex-col items-center gap-0.5 text-pink-500 font-bold text-[11px] px-3 py-1">
+        <i class="fa-solid fa-gamepad text-lg"></i>
+        <span>Games</span>
+      </button>
+      <button id="nav-games-chats" class="relative flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
+        <i class="fa-solid fa-comment-dots text-lg"></i>
+        <span>Chats</span>
+        <span id="nav-games-unread-badge" class="hidden absolute top-0 right-1 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
+      </button>
+      <button id="nav-games-profile" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
         <i class="fa-solid fa-user-gear text-lg"></i>
         <span>Profile</span>
       </button>
@@ -235,16 +314,20 @@
 
     <!-- Bottom Navigation Bar on Chats -->
     <nav class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex justify-around items-center pt-2 safe-bottom z-20 shrink-0 shadow-inner">
-      <button id="nav-chats-discover" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+      <button id="nav-chats-discover" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
         <i class="fa-solid fa-fire text-lg"></i>
         <span>Discover</span>
       </button>
-      <button id="nav-chats-chats" class="relative flex flex-col items-center gap-0.5 text-[#075e54] dark:text-[#00a884] font-bold text-xs px-5 py-1">
+      <button id="nav-chats-games" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
+        <i class="fa-solid fa-gamepad text-lg"></i>
+        <span>Games</span>
+      </button>
+      <button id="nav-chats-chats" class="relative flex flex-col items-center gap-0.5 text-[#075e54] dark:text-[#00a884] font-bold text-[11px] px-3 py-1">
         <i class="fa-solid fa-comment-dots text-lg"></i>
         <span>Chats</span>
-        <span id="nav-chats-unread-badge" class="hidden absolute top-0 right-3 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
+        <span id="nav-chats-unread-badge" class="hidden absolute top-0 right-1 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
       </button>
-      <button id="nav-chats-profile" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+      <button id="nav-chats-profile" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
         <i class="fa-solid fa-user-gear text-lg"></i>
         <span>Profile</span>
       </button>
@@ -269,6 +352,9 @@
       </div>
 
       <div class="flex items-center gap-0.5 shrink-0">
+        <button id="chat-game-btn" class="text-white/90 hover:text-white text-lg p-2 transition active:scale-90" title="Play Game Together">
+          <i class="fa-solid fa-gamepad"></i>
+        </button>
         <button id="chat-theme-btn" class="text-white/90 hover:text-white text-lg p-2 transition active:scale-90" title="Customize Chat Theme">
           <i class="fa-solid fa-palette"></i>
         </button>
@@ -340,6 +426,9 @@
         <h1 id="room-header-name" class="font-bold leading-tight truncate text-sm md:text-base">Community Room</h1>
         <p id="room-header-desc" class="text-xs text-gray-200 font-medium truncate">Telugu Hangout</p>
       </div>
+      <button type="button" id="room-game-btn" class="text-white/90 hover:text-white text-lg p-2 transition active:scale-90 shrink-0" title="Start Group Game">
+        <i class="fa-solid fa-gamepad"></i>
+      </button>
     </header>
 
     <div id="room-messages-container" class="flex-1 chat-bg p-3.5 flex flex-col gap-2.5 overflow-y-auto"></div>
@@ -350,6 +439,53 @@
         <i class="fa-solid fa-paper-plane text-sm"></i>
       </button>
     </footer>
+  </div>
+
+  <!-- 6c. Live Multiplayer Game Arena Screen -->
+  <div id="game-screen" class="screen flex-col w-full bg-gray-100 dark:bg-gray-900 absolute inset-0 z-[55]" style="display: none;">
+    <header class="bg-white dark:bg-gray-800 px-3.5 py-2.5 shadow-sm flex items-center gap-2.5 z-10 shrink-0 border-b border-gray-100 dark:border-gray-700">
+      <button type="button" id="game-back-btn" class="text-pink-600 font-bold text-2xl active:scale-90 transition mr-0.5">&larr;</button>
+      <div class="flex-1 min-w-0">
+        <h1 id="game-header-title" class="font-black text-sm md:text-base text-gray-800 dark:text-white truncate">🎮 Game</h1>
+        <p id="game-header-sub" class="text-[11px] text-gray-400 font-semibold truncate">Connecting...</p>
+      </div>
+      <button type="button" id="game-rematch-btn" class="hidden bg-gradient-to-r from-pink-500 to-orange-400 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow active:scale-95 transition shrink-0">
+        Rematch 🔄
+      </button>
+      <button type="button" id="game-room-code-btn" class="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 text-[11px] font-bold px-2.5 py-1.5 rounded-full active:scale-95 transition shrink-0">
+        Code 📋
+      </button>
+    </header>
+
+    <div class="flex-1 overflow-y-auto w-full">
+      <div class="p-3.5 max-w-md mx-auto w-full space-y-3 pb-6">
+        <!-- Players Bar (tap to inspect profile) -->
+        <div id="game-players-strip" class="flex items-center justify-center gap-2 overflow-x-auto py-0.5"></div>
+
+        <!-- Waiting Room Share Banner -->
+        <div id="game-waiting-banner" class="hidden bg-white dark:bg-gray-800 rounded-2xl p-4 shadow border border-pink-200 dark:border-pink-900/50 text-center space-y-2.5">
+          <p class="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase tracking-wider">Waiting for Friend to Join</p>
+          <p id="game-waiting-code" class="text-2xl font-black tracking-widest text-pink-500 select-all">------</p>
+          <div class="flex gap-2 justify-center">
+            <button type="button" id="game-waiting-copy-btn" class="bg-gray-100 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-bold text-xs px-4 py-2 rounded-xl active:scale-95 transition">
+              Copy Code 📋
+            </button>
+            <button type="button" id="game-waiting-bot-btn" class="bg-indigo-500 text-white font-bold text-xs px-4 py-2 rounded-xl shadow active:scale-95 transition">
+              Play vs Smart Bot 🤖
+            </button>
+          </div>
+        </div>
+
+        <!-- Active Board / Canvas Stage -->
+        <div id="game-stage" class="w-full"></div>
+
+        <!-- Post-Game Opponent Connect Banner -->
+        <div id="game-post-banner" class="hidden bg-white dark:bg-gray-800 rounded-3xl p-4 shadow border border-pink-100 dark:border-gray-700 space-y-2.5">
+          <h4 class="text-xs font-black text-pink-500 uppercase tracking-wider text-center">Had Fun? Connect with Opponent 💖</h4>
+          <div id="game-post-actions" class="space-y-2"></div>
+        </div>
+      </div>
+    </div>
   </div>
 
   <!-- 7. Settings Screen -->
@@ -527,16 +663,20 @@
 
     <!-- Persistent Bottom Navigation Bar on Profile / Settings -->
     <nav class="bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 flex justify-around items-center pt-2 safe-bottom z-20 shrink-0 shadow-inner">
-      <button id="nav-settings-discover" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+      <button id="nav-settings-discover" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
         <i class="fa-solid fa-fire text-lg"></i>
         <span>Discover</span>
       </button>
-      <button id="nav-settings-chats" class="relative flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-xs px-5 py-1 transition">
+      <button id="nav-settings-games" class="flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
+        <i class="fa-solid fa-gamepad text-lg"></i>
+        <span>Games</span>
+      </button>
+      <button id="nav-settings-chats" class="relative flex flex-col items-center gap-0.5 text-gray-500 dark:text-gray-400 hover:text-pink-500 font-semibold text-[11px] px-3 py-1 transition">
         <i class="fa-solid fa-comment-dots text-lg"></i>
         <span>Chats</span>
-        <span id="nav-settings-unread-badge" class="hidden absolute top-0 right-3 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
+        <span id="nav-settings-unread-badge" class="hidden absolute top-0 right-1 bg-green-500 text-white text-[10px] font-black px-1.5 py-0.2 rounded-full min-w-[18px] text-center shadow"></span>
       </button>
-      <button id="nav-settings-profile" class="flex flex-col items-center gap-0.5 text-pink-500 font-bold text-xs px-5 py-1">
+      <button id="nav-settings-profile" class="flex flex-col items-center gap-0.5 text-pink-500 font-bold text-[11px] px-3 py-1">
         <i class="fa-solid fa-user-gear text-lg"></i>
         <span>Profile</span>
       </button>
@@ -606,6 +746,9 @@
 
     <button id="match-chat-now-btn" class="bg-gradient-to-r from-pink-500 to-orange-400 text-white font-bold py-3.5 px-10 rounded-full w-full max-w-xs mb-3 shadow-xl active:scale-95 transition transform">
       Chat Now 💬
+    </button>
+    <button id="match-play-game-btn" class="bg-white/15 hover:bg-white/25 border border-white/30 text-white font-bold py-3 px-10 rounded-full w-full max-w-xs mb-3 shadow-lg active:scale-95 transition transform text-sm">
+      Play Icebreaker Game 🎮
     </button>
     <button id="match-keep-swiping-btn" class="text-gray-300 text-sm font-medium active:scale-95 transition p-2">
       Keep Swiping
@@ -851,6 +994,23 @@
           Permanently Delete
         </button>
       </div>
+    </div>
+  </div>
+
+  <!-- Modal: Game Invite / Friend Picker -->
+  <div id="game-invite-modal" class="fixed inset-0 bg-black/75 z-[120] hidden flex-col justify-center items-center p-4 backdrop-blur-sm">
+    <div class="bg-white dark:bg-gray-800 w-full max-w-md rounded-3xl p-5 shadow-2xl border border-gray-100 dark:border-gray-700 max-h-[88dvh] flex flex-col">
+      <div class="flex items-start justify-between gap-3 mb-3 shrink-0">
+        <div>
+          <h3 id="game-invite-title" class="text-lg font-black text-gray-800 dark:text-white">Choose a Game 🎮</h3>
+          <p id="game-invite-subtitle" class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">Play live with your friend!</p>
+        </div>
+        <button type="button" id="game-invite-close-btn" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200 text-lg p-1 shrink-0">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <div id="game-invite-body" class="overflow-y-auto flex-1 pr-0.5"></div>
     </div>
   </div>
 

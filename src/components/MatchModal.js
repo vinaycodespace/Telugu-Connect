@@ -5,12 +5,13 @@
 import { sanitizeImageUrl } from "../utils/helpers.js";
 
 export class MatchModal {
-  constructor({ onChatNow, onKeepSwiping }) {
+  constructor({ onChatNow, onPlayGame, onKeepSwiping }) {
     this.overlay = document.getElementById('match-overlay');
     this.myPic = document.getElementById('match-my-pic');
     this.theirPic = document.getElementById('match-their-pic');
     this.subtitle = document.getElementById('match-subtitle');
     this.chatNowBtn = document.getElementById('match-chat-now-btn');
+    this.playGameBtn = document.getElementById('match-play-game-btn');
     this.keepSwipingBtn = document.getElementById('match-keep-swiping-btn');
     this.currentMatchedProfile = null;
 
@@ -19,6 +20,15 @@ export class MatchModal {
         this.close();
         if (onChatNow && this.currentMatchedProfile) {
           onChatNow(this.currentMatchedProfile);
+        }
+      };
+    }
+
+    if (this.playGameBtn) {
+      this.playGameBtn.onclick = () => {
+        this.close();
+        if (onPlayGame && this.currentMatchedProfile) {
+          onPlayGame(this.currentMatchedProfile);
         }
       };
     }

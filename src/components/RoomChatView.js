@@ -8,6 +8,7 @@ import {
   deleteRoomMessage
 } from "../services/roomService.js";
 import { unsubscribeAllChatListeners } from "../services/chatService.js";
+import { parseGameInviteMarker } from "../services/gameService.js";
 import {
   escapeHtml,
   sanitizeImageUrl,
@@ -16,8 +17,10 @@ import {
 } from "../utils/helpers.js";
 
 export class RoomChatView {
-  constructor({ onBack }) {
+  constructor({ onBack, onOpenGamePicker, onJoinGameInvite }) {
     this.onBack = onBack;
+    this.onOpenGamePicker = onOpenGamePicker;
+    this.onJoinGameInvite = onJoinGameInvite;
     this.currentUser = null;
     this.currentRoom = null;
 
@@ -26,6 +29,7 @@ export class RoomChatView {
 
   initDOM() {
     this.backBtn = document.getElementById('room-back-btn');
+    this.gameBtn = document.getElementById('room-game-btn');
     this.headerEmoji = document.getElementById('room-header-emoji');
     this.headerName = document.getElementById('room-header-name');
     this.headerDesc = document.getElementById('room-header-desc');
@@ -35,6 +39,13 @@ export class RoomChatView {
 
     if (this.backBtn) {
       this.backBtn.onclick = () => this.close();
+    }
+    if (this.gameBtn) {
+      this.gameBtn.onclick = () => {
+        if (this.onOpenGamePicker && this.currentRoom) {
+          this.onOpenGamePicker(this.currentRoom);
+        }
+      };
     }
     if (this.sendBtn) {
       this.sendBtn.onclick = () => this.handleSend();
@@ -50,6 +61,13 @@ export class RoomChatView {
 
     if (this.messagesContainer) {
       this.messagesContainer.addEventListener('click', async (e) => {
+        const joinBtn = e.target.closest('[data-join-game-id]');
+        if (joinBtn) {
+          if (this.onJoinGameInvite) {
+            this.onJoinGameInvite(joinBtn.dataset.joinGameId);
+          }
+          return;
+        }
         const delBtn = e.target.closest('[data-delete-room-msg]');
         if (!delBtn || !this.currentRoom) return;
         const msgId = delBtn.dataset.deleteRoomMsg;
@@ -146,11 +164,29 @@ export class RoomChatView {
         ? `<i class="fa-solid fa-circle-check text-sky-400 text-[10px] ml-1" title="Verified"></i>`
         : '';
 
+      const invite = parseGameInviteMarker(msg.text);
+      const bodyHtml = invite
+        ? `
+          <div class="bg-black/10 dark:bg-black/25 rounded-2xl p-2.5 my-1 min-w-[195px] space-y-2">
+            <div class="flex items-center gap-2">
+              <span class="text-lg">🎮</span>
+              <div class="min-w-0">
+                <p class="font-black text-xs leading-tight truncate">${escapeHtml(invite.label)}</p>
+                <p class="text-[10px] opacity-80">Multiplayer Game Invite</p>
+              </div>
+            </div>
+            <button type="button" data-join-game-id="${escapeHtml(invite.gameId)}" class="w-full bg-white text-pink-600 font-bold py-1.5 rounded-xl text-xs shadow active:scale-95 transition">
+              Join Game →
+            </button>
+          </div>
+        `
+        : `<span class="leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</span>`;
+
       if (isMe) {
         html += `
           <div class="self-end max-w-[85%] bg-gradient-to-br from-pink-500 to-rose-500 text-white rounded-2xl rounded-tr-none px-3.5 py-2 shadow text-sm">
             <div class="flex items-start justify-between gap-2">
-              <span class="leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</span>
+              <div class="min-w-0 flex-1">${bodyHtml}</div>
               <button type="button" data-delete-room-msg="${escapeHtml(msg.id)}" class="opacity-70 hover:opacity-100 text-[10px] mt-0.5 shrink-0" title="Delete">
                 <i class="fa-solid fa-trash-can pointer-events-none"></i>
               </button>
@@ -166,7 +202,7 @@ export class RoomChatView {
               <p class="text-[11px] font-bold text-pink-500 dark:text-pink-400 mb-0.5">
                 ${escapeHtml(msg.senderName)}${verifiedIcon}
               </p>
-              <p class="leading-relaxed break-words whitespace-pre-wrap">${escapeHtml(msg.text)}</p>
+              <div class="leading-relaxed break-words whitespace-pre-wrap">${bodyHtml}</div>
               <p class="text-[10px] text-gray-400 text-right mt-1 font-semibold">${escapeHtml(timeStr)}</p>
             </div>
           </div>
